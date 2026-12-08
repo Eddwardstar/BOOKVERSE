@@ -2,849 +2,731 @@
 (() => {
   "use strict";
 
-  const cfg = window.BOOKVERSE_CONFIG || {};
+  const config = window.BOOKVERSE_CONFIG || {};
+  const SUPABASE_URL = config.SUPABASE_URL;
+  const SUPABASE_ANON_KEY = config.SUPABASE_ANON_KEY;
+  const GOOGLE_BOOKS_API_KEY = config.GOOGLE_BOOKS_API_KEY || "";
 
-  const configured =
-    typeof cfg.SUPABASE_URL === "string" &&
-    cfg.SUPABASE_URL.startsWith("https://") &&
-    typeof cfg.SUPABASE_ANON_KEY === "string" &&
-    cfg.SUPABASE_ANON_KEY.length > 20;
+  const $ = (id) => document.getElementById(id);
 
-  const sb = configured && window.supabase
-    ? window.supabase.createClient(
-        cfg.SUPABASE_URL,
-        cfg.SUPABASE_ANON_KEY
-      )
-    : null;
+  let supabaseClient = null;
+  let currentUser = null;
+  let currentBook = null;
+  let authMode = "login";
+  let readerPages = [];
+  let readerPage = 0;
+  let readerMode = "scroll";
+  let toastTimeout = null;
 
-  const $ = id => document.getElementById(id);
+  const bookCache = new Map();
 
-  const state = {
-    user: null,
-    mode: "login",
-    books: [],
-    selected: null,
-    pages: [],
-    page: 0,
-    readerMode: "scroll",
-    toastTimer: null
-  };
+  function toast(message) {
+    const element = $("toast");
+    if (!element) return;
 
-  const toast = msg => {
-    const el = $("toast");
-    if (!el) return;
+    element.textContent = message;
+    element.classList.add("show");
 
-    el.textContent = msg;
-    el.classList.add("show");
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      element.classList.remove("show");
+    }, 3500);
+  }
 
-    clearTimeout(state.toastTimer);
+  function setStatus(message) {
+    const element = $("catalogStatus");
+    if (element) element.textContent = message;
+  }
 
-    state.toastTimer = setTimeout(() => {
-      el.classList.remove("show");
-    }, 2800);
-  };
-
-  const esc = (s = "") =>
-    String(s).replace(/[&<>"']/g, c => ({
+  function escapeHTML(value = "") {
+    return String(value).replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
-      "'": "&#39;"
-    }[c]));
-
-  const googleUrl = q =>
-    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=24&printType=books${
-      cfg.GOOGLE_BOOKS_API_KEY
-        ? "&key=" + encodeURIComponent(cfg.GOOGLE_BOOKS_API_KEY)
-        : ""
-    }`;
-
-  function normalizeBook(v) {
-    const x = v.volumeInfo || {};
-
-    return {
-      id: v.id,
-      title: x.title || "Título não informado",
-      author: (x.authors || ["Autor não informado"]).join(", "),
-      description: x.description || "Sem descrição disponível.",
-      cover: (
-        x.imageLinks?.thumbnail ||
-        x.imageLinks?.smallThumbnail ||
-        ""
-      ).replace("http://", "https://"),
-      maturity: x.maturityRating || "NOT_SPECIFIED",
-      info: x.infoLink || "",
-      categories: x.categories || []
-    };
+      "'": "&#039;"
+    })[character]);
   }
 
-  async function searchBooks(q = "subject:fantasy") {
-    const catalogStatus = $("catalogStatus");
-    const bookGrid = $("bookGrid");
+  function openDialog(id) {
+    const dialog = $(id);
+    if (!dialog) return;
 
-    if (catalogStatus) {
-      catalogStatus.textContent = "Buscando no catálogo...";
-    }
-
-    if (bookGrid) {
-      bookGrid.innerHTML =
-        '<div class="empty-state">Procurando histórias...</div>';
-    }
-
-    try {
-      const res = await fetch(googleUrl(q));
-
-      if (!res.ok) {
-        throw new Error("O catálogo não respondeu. Tente novamente.");
-      }
-
-      const data = await res.json();
-
-      state.books = (data.items || []).map(normalizeBook);
-
-      if (catalogStatus) {
-        catalogStatus.textContent =
-          `${data.totalItems || 0} resultados encontrados`;
-      }
-
-      renderBooks();
-      renderFeatured();
-
-    } catch (e) {
-      if (catalogStatus) {
-        catalogStatus.textContent = "Catálogo indisponível";
-      }
-
-      if (bookGrid) {
-        bookGrid.innerHTML =
-          `<div class="empty-state">${esc(e.message)}</div>`;
-      }
-
-      const featuredGrid = $("featuredGrid");
-
-      if (featuredGrid) {
-        featuredGrid.innerHTML =
-          '<div class="empty-state">Não foi possível carregar os destaques agora.</div>';
-      }
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
     }
   }
 
-  function card(book, local = false) {
-    const cover = book.cover_url || book.cover || "";
-    const id = book.id;
+  function closeDialog(id) {
+    const dialog = $(id);
+    if (!dialog) return;
 
-    return `
-      <article class="book-card"
-        data-book="${esc(id)}"
-        data-local="${local ? "true" : "false"}"
-        tabindex="0"
-        role="button"
-        aria-label="Ver detalhes de ${esc(book.title)}">
-
-        <div class="cover-wrap">
-          ${
-            cover
-              ? `<img
-                  src="${esc(cover)}"
-                  alt="Capa de ${esc(book.title)}"
-                  loading="lazy"
-                  onerror="this.parentElement.innerHTML='<div class=&quot;cover-placeholder&quot;>${esc(book.title)}</div>'">`
-              : `<div class="cover-placeholder">
-                  ${esc(book.title)}
-                </div>`
-          }
-        </div>
-
-        <h3>${esc(book.title)}</h3>
-        <p>${esc(book.author || "Autor não informado")}</p>
-      </article>
-    `;
+    if (typeof dialog.close === "function" && dialog.open) {
+      dialog.close();
+    } else {
+      dialog.removeAttribute("open");
+    }
   }
 
-  function renderBooks() {
-    const grid = $("bookGrid");
-    if (!grid) return;
-
-    grid.innerHTML = state.books.length
-      ? state.books.map(book => card(book)).join("")
-      : '<div class="empty-state">Nenhum livro encontrado. Tente outra pesquisa.</div>';
-  }
-
-  function renderFeatured() {
-    const grid = $("featuredGrid");
-    if (!grid) return;
-
-    const books = state.books.slice(0, 6);
-
-    grid.innerHTML = books.length
-      ? books.map(book => card(book)).join("")
-      : '<div class="empty-state">Nenhum destaque disponível neste momento.</div>';
-  }
-
-  async function loadLibrary() {
-    const libraryGrid = $("libraryGrid");
-    if (!libraryGrid) return;
-
-    if (!sb || !state.user) {
-      libraryGrid.innerHTML =
-        '<div class="empty-state">Entre na sua conta para ver sua biblioteca.</div>';
+  function initializeSupabase() {
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+      console.error("BOOKVERSE: configuração do Supabase não encontrada.");
+      toast("A configuração do Supabase não foi encontrada.");
       return;
     }
 
-    const { data, error } = await sb
-      .from("library_books")
-      .select("*");
-
-    if (error) {
-      console.error("Erro ao carregar biblioteca:", error);
-
-      libraryGrid.innerHTML =
-        '<div class="empty-state">Não foi possível carregar sua biblioteca agora.</div>';
-
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      console.error("BOOKVERSE: biblioteca do Supabase não carregou.");
+      toast("Não foi possível carregar o sistema de contas.");
       return;
     }
 
-    libraryGrid.innerHTML = data?.length
-      ? data.map(book => card({
-          ...book,
-          cover_url: book.cover_url
-        }, true)).join("")
-      : '<div class="empty-state">Sua biblioteca ainda está vazia. Livros autorizados aparecerão aqui.</div>';
+    supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
   }
 
-  async function updateSession() {
-    if (!sb) {
-      const label = $("userLabel");
-      if (label) label.textContent = "Configure o Supabase";
-      return;
-    }
+  // -----------------------------
+  // AUTENTICAÇÃO
+  // -----------------------------
 
-    const { data, error } = await sb.auth.getSession();
+  function setAuthMode(mode) {
+    authMode = mode;
 
-    if (error) {
-      console.error("Erro ao verificar sessão:", error);
-      return;
-    }
-
-    state.user = data.session?.user || null;
-
-    const userLabel = $("userLabel");
-    if (userLabel) {
-      userLabel.textContent =
-        state.user?.user_metadata?.display_name ||
-        state.user?.email ||
-        "Visitante";
-    }
-
-    $("loginOpen")?.classList.toggle("hidden", !!state.user);
-    $("signupOpen")?.classList.toggle("hidden", !!state.user);
-    $("logoutBtn")?.classList.toggle("hidden", !state.user);
-
-    await loadLibrary();
-  }
-
-  function openAuth(mode) {
-    state.mode = mode;
-
-    const authTitle = $("authTitle");
-    const authSubmit = $("authSubmit");
+    const title = $("authTitle");
+    const submit = $("authSubmit");
     const nameField = $("nameField");
-    const password = $("password");
-    const switchAuth = $("switchAuth");
-    const authMessage = $("authMessage");
-    const authDialog = $("authDialog");
+    const switchButton = $("switchAuth");
+    const message = $("authMessage");
 
-    if (authTitle) {
-      authTitle.textContent =
-        mode === "signup"
-          ? "Crie sua conta"
-          : "Entre no seu universo";
+    if (message) message.textContent = "";
+
+    if (mode === "signup") {
+      if (title) title.textContent = "Criar sua conta";
+      if (submit) submit.textContent = "Criar conta";
+      if (nameField) nameField.classList.remove("hidden");
+      if (switchButton) switchButton.textContent = "Já tenho uma conta. Entrar";
+    } else {
+      if (title) title.textContent = "Entrar no BOOKVERSE";
+      if (submit) submit.textContent = "Entrar";
+      if (nameField) nameField.classList.add("hidden");
+      if (switchButton) switchButton.textContent = "Ainda não tenho uma conta";
     }
-
-    if (authSubmit) {
-      authSubmit.textContent =
-        mode === "signup"
-          ? "Criar conta"
-          : "Entrar";
-    }
-
-    nameField?.classList.toggle("hidden", mode !== "signup");
-
-    if (password) {
-      password.autocomplete =
-        mode === "signup"
-          ? "new-password"
-          : "current-password";
-    }
-
-    if (switchAuth) {
-      switchAuth.textContent =
-        mode === "signup"
-          ? "Já tem conta? Entrar"
-          : "Ainda não tem conta? Criar conta";
-    }
-
-    if (authMessage) authMessage.textContent = "";
-
-    if (authDialog) authDialog.showModal();
   }
 
-  async function submitAuth(e) {
-    e.preventDefault();
+  function showAuthMessage(message, isError = false) {
+    const element = $("authMessage");
+    if (!element) return;
 
-    const authMessage = $("authMessage");
-    const authSubmit = $("authSubmit");
+    element.textContent = message;
+    element.style.color = isError ? "#e7a18c" : "#f0d49b";
+  }
 
-    if (!sb) {
-      if (authMessage) {
-        authMessage.textContent =
-          "Configure a URL e a chave pública do Supabase em config.js.";
-      }
+  async function handleAuth(event) {
+    event.preventDefault();
+
+    if (!supabaseClient) {
+      showAuthMessage("O sistema de contas não está disponível.", true);
       return;
     }
 
-    const email = $("email")?.value.trim() || "";
-    const password = $("password")?.value || "";
-    const name = $("displayName")?.value.trim() || "";
+    const email = $("email")?.value.trim();
+    const password = $("password")?.value;
+    const displayName = $("displayName")?.value.trim();
 
-    if (authSubmit) authSubmit.disabled = true;
-    if (authMessage) authMessage.textContent = "Aguarde...";
+    if (!email || !password) {
+      showAuthMessage("Preencha o email e a senha.", true);
+      return;
+    }
+
+    if (authMode === "signup" && password.length < 6) {
+      showAuthMessage("A senha precisa ter pelo menos 6 caracteres.", true);
+      return;
+    }
+
+    const submit = $("authSubmit");
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Aguarde...";
+    }
 
     try {
-      let result;
+      if (authMode === "signup") {
+        const redirectURL = window.location.origin + window.location.pathname;
 
-      if (state.mode === "signup") {
-        result = await sb.auth.signUp({
+        const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
           options: {
+            emailRedirectTo: redirectURL,
             data: {
-              display_name: name || "Leitor"
-            },
-            emailRedirectTo: location.origin + location.pathname
+              display_name: displayName || email.split("@")[0]
+            }
           }
         });
+
+        if (error) throw error;
+
+        if (data.session) {
+          currentUser = data.user;
+          updateAccountUI();
+          closeDialog("authDialog");
+          await loadLibrary();
+          toast("Conta criada com sucesso!");
+        } else {
+          showAuthMessage(
+            "Cadastro realizado! Verifique seu email para confirmar a conta. Confira também o spam."
+          );
+        }
       } else {
-        result = await sb.auth.signInWithPassword({
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
           email,
           password
         });
+
+        if (error) throw error;
+
+        currentUser = data.user;
+        updateAccountUI();
+        closeDialog("authDialog");
+        await loadLibrary();
+        toast("Login realizado com sucesso!");
       }
-
-      if (result.error) {
-        if (authMessage) {
-          authMessage.textContent = result.error.message;
-        }
-        return;
-      }
-
-      if (state.mode === "signup" && !result.data.session) {
-        if (authMessage) {
-          authMessage.textContent =
-            "Cadastro criado! Confira sua caixa de entrada e também a pasta de spam para confirmar seu e-mail.";
-        }
-        return;
-      }
-
-      if (authMessage) authMessage.textContent = "Conta conectada!";
-
-      $("authDialog")?.close();
-
-      await updateSession();
-      toast("Bem-vindo ao BOOKVERSE.");
-
     } catch (error) {
-      if (authMessage) {
-        authMessage.textContent =
-          "Não foi possível concluir. Verifique sua conexão e tente novamente.";
-      }
-
-      console.error(error);
-
+      console.error("Erro de autenticação:", error);
+      showAuthMessage(
+        error.message || "Não foi possível concluir a operação.",
+        true
+      );
     } finally {
-      if (authSubmit) authSubmit.disabled = false;
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = authMode === "signup" ? "Criar conta" : "Entrar";
+      }
     }
   }
 
-  async function forgotPassword() {
-    const authMessage = $("authMessage");
+  async function recoverPassword() {
+    if (!supabaseClient) return;
 
-    if (!sb) {
-      if (authMessage) {
-        authMessage.textContent =
-          "Configure primeiro o Supabase.";
-      }
-      return;
-    }
-
-    const email = $("email")?.value.trim() || "";
+    const email = $("email")?.value.trim();
 
     if (!email) {
-      if (authMessage) {
-        authMessage.textContent =
-          "Digite seu e-mail primeiro.";
-      }
+      showAuthMessage("Digite seu email primeiro.", true);
       return;
-    }
-
-    if (authMessage) {
-      authMessage.textContent = "Enviando instruções...";
     }
 
     try {
-      const { error } = await sb.auth.resetPasswordForEmail(email, {
-        redirectTo: location.origin + location.pathname
+      const redirectURL = window.location.origin + window.location.pathname;
+
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: redirectURL
       });
 
-      if (authMessage) {
-        authMessage.textContent = error
-          ? error.message
-          : "Se o endereço estiver cadastrado, você receberá as instruções. Verifique também o spam.";
-      }
+      if (error) throw error;
 
+      showAuthMessage(
+        "Se o email estiver cadastrado, você receberá as instruções de recuperação. Confira o spam também."
+      );
     } catch (error) {
-      if (authMessage) {
-        authMessage.textContent =
-          "Não foi possível enviar a solicitação. Tente novamente.";
-      }
-
-      console.error(error);
+      console.error("Erro ao recuperar senha:", error);
+      showAuthMessage(error.message || "Não foi possível enviar o email.", true);
     }
   }
 
-  async function showBook(id, local = false) {
-    let book;
+  async function logout() {
+    if (!supabaseClient) return;
 
-    if (local) {
-      if (!sb) return;
+    const { error } = await supabaseClient.auth.signOut();
 
-      const { data, error } = await sb
-        .from("library_books")
-        .select("*")
-        .eq("id", id)
-        .single();
-
-      if (error) {
-        toast("Não foi possível abrir os detalhes deste livro.");
-        console.error(error);
-        return;
-      }
-
-      book = data;
-
-    } else {
-      book = state.books.find(item => item.id === id);
+    if (error) {
+      console.error(error);
+      toast("Não foi possível sair da conta.");
+      return;
     }
 
-    if (!book) return;
+    currentUser = null;
+    updateAccountUI();
+    renderLibrary([]);
+    toast("Você saiu da sua conta.");
+  }
 
-    state.selected = book;
+  function updateAccountUI() {
+    const label = $("userLabel");
+    const loginButton = $("loginOpen");
+    const signupButton = $("signupOpen");
+    const logoutButton = $("logoutBtn");
 
-    const description =
-      book.description || "Descrição não disponível.";
+    if (currentUser) {
+      const displayName =
+        currentUser.user_metadata?.display_name ||
+        currentUser.email?.split("@")[0] ||
+        "Leitor";
 
-    const cover = book.cover_url || book.cover || "";
+      if (label) label.textContent = `Olá, ${displayName}`;
+      if (loginButton) loginButton.classList.add("hidden");
+      if (signupButton) signupButton.classList.add("hidden");
+      if (logoutButton) logoutButton.classList.remove("hidden");
+    } else {
+      if (label) label.textContent = "";
+      if (loginButton) loginButton.classList.remove("hidden");
+      if (signupButton) signupButton.classList.remove("hidden");
+      if (logoutButton) logoutButton.classList.add("hidden");
+    }
+  }
+
+  // -----------------------------
+  // GOOGLE BOOKS
+  // -----------------------------
+
+  function normalizeBook(item) {
+    const info = item.volumeInfo || {};
+    const imageLinks = info.imageLinks || {};
+
+    const book = {
+      id: item.id,
+      title: info.title || "Livro sem título",
+      author: (info.authors || ["Autor desconhecido"]).join(", "),
+      description: info.description || "Descrição não disponível.",
+      cover:
+        imageLinks.thumbnail ||
+        imageLinks.smallThumbnail ||
+        "",
+      published: info.publishedDate || "",
+      publisher: info.publisher || "",
+      pageCount: info.pageCount || 0,
+      categories: info.categories || [],
+      previewLink: info.previewLink || "",
+      infoLink: info.infoLink || "",
+      content: "",
+      source: "google"
+    };
+
+    bookCache.set(book.id, book);
+    return book;
+  }
+
+  async function searchBooks(query, maxResults = 20) {
+    const parameters = new URLSearchParams({
+      q: query,
+      maxResults: String(maxResults),
+      printType: "books",
+      orderBy: "relevance"
+    });
+
+    if (GOOGLE_BOOKS_API_KEY) {
+      parameters.set("key", GOOGLE_BOOKS_API_KEY);
+    }
+
+    const response = await fetch(
+      `https://www.googleapis.com/books/v1/volumes?${parameters}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Não foi possível consultar o catálogo.");
+    }
+
+    const data = await response.json();
+    return (data.items || []).map(normalizeBook);
+  }
+
+  function createBookCard(book) {
+    const card = document.createElement("article");
+    card.className = "book-card";
+    card.tabIndex = 0;
+
+    const cover = book.cover
+      ? `<img src="${escapeHTML(book.cover.replace("http://", "https://"))}" alt="Capa de ${escapeHTML(book.title)}" loading="lazy">`
+      : `<div class="cover-placeholder">${escapeHTML(book.title)}</div>`;
+
+    card.innerHTML = `
+      <div class="cover-wrap">${cover}</div>
+      <h3>${escapeHTML(book.title)}</h3>
+      <p>${escapeHTML(book.author)}</p>
+    `;
+
+    card.addEventListener("click", () => showBook(book));
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        showBook(book);
+      }
+    });
+
+    return card;
+  }
+
+  function renderBooks(gridId, books, emptyMessage = "Nenhum livro encontrado.") {
+    const grid = $(gridId);
+    if (!grid) return;
+
+    grid.replaceChildren();
+
+    if (!books || books.length === 0) {
+      const message = document.createElement("p");
+      message.className = "empty-message";
+      message.textContent = emptyMessage;
+      grid.appendChild(message);
+      return;
+    }
+
+    books.forEach((book) => {
+      grid.appendChild(createBookCard(book));
+    });
+  }
+
+  async function searchAndRender(query, gridId = "bookGrid") {
+    if (!query.trim()) {
+      setStatus("Digite o nome de um livro, autor ou assunto.");
+      return;
+    }
+
+    setStatus("Procurando livros no catálogo...");
+
+    const grid = $(gridId);
+    if (grid) grid.innerHTML = "";
+
+    try {
+      const books = await searchBooks(query);
+
+      renderBooks(gridId, books);
+
+      setStatus(
+        books.length
+          ? `${books.length} livro(s) encontrado(s).`
+          : "Nenhum resultado encontrado. Tente outra pesquisa."
+      );
+    } catch (error) {
+      console.error(error);
+      setStatus("Não foi possível carregar os livros. Tente novamente.");
+    }
+  }
+
+  async function loadFeatured() {
+    try {
+      const books = await searchBooks("fantasy fiction classics", 8);
+      renderBooks("featuredGrid", books, "Os destaques aparecerão aqui.");
+    } catch (error) {
+      console.error("Erro ao carregar destaques:", error);
+      renderBooks("featuredGrid", [], "Não foi possível carregar os destaques.");
+    }
+  }
+
+  // -----------------------------
+  // DETALHES DO LIVRO
+  // -----------------------------
+
+  function showBook(book) {
+    currentBook = book;
+
     const details = $("bookDetails");
-
     if (!details) return;
+
+    const cover = book.cover
+      ? `<img src="${escapeHTML(book.cover.replace("http://", "https://"))}" alt="Capa do livro">`
+      : `<div class="cover-placeholder">${escapeHTML(book.title)}</div>`;
 
     details.innerHTML = `
       <div class="detail-layout">
+        <div>${cover}</div>
         <div>
-          ${
-            cover
-              ? `<img src="${esc(cover)}" alt="Capa de ${esc(book.title)}">`
-              : `<div class="cover-wrap cover-placeholder">
-                  ${esc(book.title)}
-                </div>`
-          }
-        </div>
-
-        <div>
-          <p class="eyebrow">DETALHES DO LIVRO</p>
-          <h2>${esc(book.title)}</h2>
-          <p>${esc(book.author || "Autor não informado")}</p>
-          <p>${esc(description.slice(0, 1100))}</p>
-
-          <p class="muted">
-            Classificação etária:
-            ${esc(
-              book.age_rating ||
-              (book.maturity === "MATURE"
-                ? "Marcado como adulto pelo Google Books"
-                : "Não informada")
-            )}
-          </p>
-
+          <h3>${escapeHTML(book.title)}</h3>
+          <p><strong>Autor:</strong> ${escapeHTML(book.author)}</p>
+          ${book.publisher ? `<p><strong>Editora:</strong> ${escapeHTML(book.publisher)}</p>` : ""}
+          ${book.published ? `<p><strong>Publicação:</strong> ${escapeHTML(book.published)}</p>` : ""}
+          ${book.pageCount ? `<p><strong>Páginas:</strong> ${book.pageCount}</p>` : ""}
+          <p>${escapeHTML(book.description).slice(0, 1100)}</p>
           <div class="detail-actions">
-            ${
-              local
-                ? '<button class="btn btn-gold" id="readBook">Ler agora</button>'
-                : '<button class="btn btn-gold" id="requestBook">Ver disponibilidade</button>'
-            }
-
-            ${
-              book.info
-                ? `<a class="btn btn-outline"
-                    href="${esc(book.info)}"
-                    target="_blank"
-                    rel="noopener noreferrer">Ver edição</a>`
-                : ""
-            }
+            <button class="btn btn-gold" id="readBook" type="button">Abrir prévia</button>
+            ${book.infoLink ? `<a class="btn btn-outline" href="${escapeHTML(book.infoLink)}" target="_blank" rel="noopener">Ver no Google Books</a>` : ""}
           </div>
-
-          <p class="fine-print">
-            A presença no Google Books não significa que o texto integral esteja liberado para distribuição.
-          </p>
+          <p class="fine-print">A prévia depende da disponibilidade do Google Books. Nem todos os livros possuem texto integral gratuito.</p>
         </div>
       </div>
     `;
 
-    $("bookDialog")?.showModal();
-
-    $("readBook")?.addEventListener("click", () => {
-      openReader(book);
-    });
-
-    $("requestBook")?.addEventListener("click", () => {
-      toast("Este resultado é uma referência bibliográfica. O livro completo só será liberado quando houver arquivo autorizado.");
-    });
+    $("readBook")?.addEventListener("click", () => openReader(book));
+    openDialog("bookDialog");
   }
 
-  async function openReader(book) {
-    if (!sb || !state.user) {
-      toast("Entre na sua conta para ler.");
+  // -----------------------------
+  // BIBLIOTECA
+  // -----------------------------
+
+  function renderLibrary(books) {
+    renderBooks(
+      "libraryGrid",
+      books,
+      currentUser
+        ? "Sua biblioteca ainda está vazia."
+        : "Entre na sua conta para acessar sua biblioteca."
+    );
+  }
+
+  async function loadLibrary() {
+    if (!currentUser || !supabaseClient) {
+      renderLibrary([]);
       return;
     }
 
-    const { data, error } = await sb
-      .from("library_books")
-      .select("content_text")
-      .eq("id", book.id)
-      .single();
+    try {
+      const { data, error } = await supabaseClient
+        .from("library_books")
+        .select("*")
+        .eq("user_id", currentUser.id);
 
-    if (error || !data?.content_text) {
-      toast("O texto autorizado deste livro ainda não foi adicionado.");
-      return;
+      if (error) throw error;
+
+      const books = (data || []).map((row) => ({
+        id: row.google_book_id || row.book_id || row.id,
+        title: row.title || "Livro da biblioteca",
+        author: row.author || "Autor desconhecido",
+        description: row.description || "",
+        cover: row.cover_url || row.cover || "",
+        content: row.content_text || "",
+        source: "library",
+        raw: row
+      }));
+
+      renderLibrary(books);
+    } catch (error) {
+      console.error("Não foi possível carregar a biblioteca:", error);
+      renderLibrary([]);
+      toast("Não foi possível carregar sua biblioteca.");
     }
-
-    $("bookDialog")?.close();
-
-    const readerTitle = $("readerTitle");
-    const readerContent = $("readerContent");
-
-    if (readerTitle) readerTitle.textContent = book.title;
-
-    state.pages = splitPages(data.content_text);
-    state.page = 0;
-
-    setReaderMode("scroll");
-
-    if (readerContent) {
-      readerContent.textContent = data.content_text;
-      readerContent.scrollTop = 0;
-    }
-
-    $("readerDialog")?.showModal();
-
-    await saveProgress(book.id, 1, 0);
   }
 
-  function splitPages(text) {
-    const paragraphs = text.split(/\n\s*\n/);
+  // -----------------------------
+  // LEITOR
+  // -----------------------------
+
+  function splitIntoPages(text, maxCharacters = 1800) {
+    const paragraphs = String(text || "")
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean);
+
     const pages = [];
     let page = "";
 
-    for (const paragraph of paragraphs) {
-      if ((page + paragraph).length > 1800 && page) {
-        pages.push(page.trim());
-        page = "";
+    paragraphs.forEach((paragraph) => {
+      if ((page + "\n\n" + paragraph).length > maxCharacters && page) {
+        pages.push(page);
+        page = paragraph;
+      } else {
+        page += (page ? "\n\n" : "") + paragraph;
       }
+    });
 
-      page += paragraph + "\n\n";
-    }
+    if (page) pages.push(page);
 
-    if (page) {
-      pages.push(page.trim());
-    }
-
-    return pages;
+    return pages.length ? pages : ["Este livro ainda não possui texto disponível."];
   }
 
-  function setReaderMode(mode) {
-    state.readerMode = mode;
+  async function openReader(book) {
+    currentBook = book;
 
-    const el = $("readerContent");
-    if (!el) return;
-
-    el.classList.toggle("page-mode", mode === "pages");
-
-    $("pageControls")?.classList.toggle(
-      "hidden",
-      mode !== "pages"
-    );
-
-    const label = $("readerModeLabel");
-
-    if (label) {
-      label.textContent =
-        mode === "pages"
-          ? "Leitura por páginas"
-          : "Rolagem contínua";
-    }
-
-    if (mode === "pages") {
-      renderPage();
-    } else if (state.selected) {
-      el.textContent = state.pages.join("\n\n");
-    }
-  }
-
-  function renderPage() {
+    const title = $("readerTitle");
     const content = $("readerContent");
+
+    if (title) title.textContent = book.title;
+    if (content) content.textContent = "Carregando prévia...";
+
+    closeDialog("bookDialog");
+    openDialog("readerDialog");
+
+    let text = book.content || "";
+
+    if (!text && book.id && book.source === "google") {
+      try {
+        const parameters = new URLSearchParams();
+
+        if (GOOGLE_BOOKS_API_KEY) {
+          parameters.set("key", GOOGLE_BOOKS_API_KEY);
+        }
+
+        const suffix = parameters.toString() ? `?${parameters}` : "";
+        const response = await fetch(
+          `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(book.id)}${suffix}`
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          text =
+            data.volumeInfo?.description ||
+            data.searchInfo?.textSnippet ||
+            "";
+        }
+      } catch (error) {
+        console.error("Erro ao buscar prévia:", error);
+      }
+    }
+
+    if (!text) {
+      text =
+        "A prévia deste livro não está disponível neste momento.\n\n" +
+        "Você pode consultar a página do livro no Google Books para verificar se existe uma amostra autorizada.";
+    }
+
+    readerPages = splitIntoPages(text);
+    readerPage = 0;
+    renderReader();
+  }
+
+  function renderReader() {
+    const content = $("readerContent");
+    const controls = $("pageControls");
     const counter = $("pageCounter");
 
-    if (content) {
-      content.textContent =
-        state.pages[state.page] || "";
+    if (!content) return;
+
+    if (readerMode === "page") {
+      content.classList.add("page-mode");
+      content.textContent = readerPages[readerPage] || "";
+      if (controls) controls.classList.remove("hidden");
+      if (counter) {
+        counter.textContent = `${readerPage + 1} / ${readerPages.length}`;
+      }
+    } else {
+      content.classList.remove("page-mode");
+      content.textContent = readerPages.join("\n\n");
+      if (controls) controls.classList.add("hidden");
     }
 
-    if (counter) {
-      counter.textContent =
-        `Página ${state.page + 1} de ${state.pages.length}`;
-    }
-  }
-
-  async function saveProgress(bookId, page, scroll) {
-    if (!sb || !state.user) return;
-
-    const { error } = await sb
-      .from("reading_progress")
-      .upsert({
-        user_id: state.user.id,
-        book_id: bookId,
-        reading_mode: state.readerMode,
-        current_page: page,
-        scroll_position: scroll,
-        updated_at: new Date().toISOString()
-      }, {
-        onConflict: "user_id,book_id"
-      });
-
-    if (error) {
-      console.error("Não foi possível salvar o progresso:", error);
-    }
-  }
-
-  function openCardFromEvent(e, container) {
-    const target = e.target.closest("[data-book]");
-
-    if (!target || !container.contains(target)) return;
-
-    showBook(
-      target.dataset.book,
-      target.dataset.local === "true"
+    $("prevPage")?.toggleAttribute("disabled", readerPage <= 0);
+    $("nextPage")?.toggleAttribute(
+      "disabled",
+      readerPage >= readerPages.length - 1
     );
   }
 
-  function bindCardGrid(id) {
-    const container = $(id);
-    if (!container) return;
-
-    container.addEventListener("click", e => {
-      openCardFromEvent(e, container);
-    });
-
-    container.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        openCardFromEvent(e, container);
-      }
-    });
+  function changeReaderMode(mode) {
+    readerMode = mode === "page" ? "page" : "scroll";
+    renderReader();
   }
 
-  function bind() {
-    const year = $("year");
-    if (year) {
-      year.textContent = new Date().getFullYear();
-    }
+  function changePage(direction) {
+    readerPage = Math.max(
+      0,
+      Math.min(readerPages.length - 1, readerPage + direction)
+    );
 
-    $("searchForm")?.addEventListener("submit", e => {
-      e.preventDefault();
+    renderReader();
+  }
 
-      const query = $("searchInput")?.value.trim();
+  // -----------------------------
+  // EVENTOS E INICIALIZAÇÃO
+  // -----------------------------
 
-      if (query) {
-        document.querySelectorAll(".chip").forEach(chip => {
-          chip.classList.remove("active");
-        });
-
-        searchBooks(query);
-      }
-    });
-
-    $("categoryChips")?.addEventListener("click", e => {
-      const button = e.target.closest("[data-query]");
-
-      if (!button) return;
-
-      document.querySelectorAll(".chip").forEach(chip => {
-        chip.classList.toggle("active", chip === button);
-      });
-
-      const searchInput = $("searchInput");
-      if (searchInput) searchInput.value = "";
-
-      searchBooks(button.dataset.query);
-    });
-
-    bindCardGrid("bookGrid");
-    bindCardGrid("featuredGrid");
-    bindCardGrid("libraryGrid");
-
+  function bindEvents() {
     $("loginOpen")?.addEventListener("click", () => {
-      openAuth("login");
+      setAuthMode("login");
+      openDialog("authDialog");
     });
 
     $("signupOpen")?.addEventListener("click", () => {
-      openAuth("signup");
+      setAuthMode("signup");
+      openDialog("authDialog");
     });
+
+    $("logoutBtn")?.addEventListener("click", logout);
+
+    $("authForm")?.addEventListener("submit", handleAuth);
 
     $("switchAuth")?.addEventListener("click", () => {
-      openAuth(
-        state.mode === "signup"
-          ? "login"
-          : "signup"
-      );
+      setAuthMode(authMode === "login" ? "signup" : "login");
     });
 
-    $("authForm")?.addEventListener("submit", submitAuth);
+    $("forgotPassword")?.addEventListener("click", recoverPassword);
 
-    $("forgotPassword")?.addEventListener("click", forgotPassword);
-
-    $("logoutBtn")?.addEventListener("click", async () => {
-      if (!sb) return;
-
-      const { error } = await sb.auth.signOut();
-
-      if (error) {
-        toast("Não foi possível sair da conta.");
-        return;
-      }
-
-      await updateSession();
-      toast("Você saiu da conta.");
-    });
-
-    document.querySelectorAll("[data-close]").forEach(button => {
+    document.querySelectorAll("[data-close]").forEach((button) => {
       button.addEventListener("click", () => {
-        button.closest("dialog")?.close();
+        closeDialog(button.dataset.close);
       });
     });
 
-    $("scrollMode")?.addEventListener("click", () => {
-      setReaderMode("scroll");
-    });
-
-    $("pageMode")?.addEventListener("click", () => {
-      setReaderMode("pages");
-    });
-
-    $("prevPage")?.addEventListener("click", () => {
-      state.page = Math.max(0, state.page - 1);
-      renderPage();
-    });
-
-    $("nextPage")?.addEventListener("click", () => {
-      state.page = Math.min(
-        state.pages.length - 1,
-        state.page + 1
-      );
-
-      renderPage();
-    });
-
-    if (sb) {
-      sb.auth.onAuthStateChange(() => {
-        updateSession();
+    ["authDialog", "bookDialog", "readerDialog"].forEach((id) => {
+      const dialog = $(id);
+      dialog?.addEventListener("click", (event) => {
+        if (event.target === dialog) closeDialog(id);
       });
-    }
+    });
+
+    $("searchForm")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      searchAndRender($("searchInput")?.value || "");
+    });
+
+    document.querySelectorAll("#categoryChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#categoryChips .chip").forEach((item) => {
+          item.classList.remove("active");
+        });
+
+        chip.classList.add("active");
+
+        const query = chip.dataset.query || chip.textContent.trim();
+        if ($("searchInput")) $("searchInput").value = query;
+
+        searchAndRender(query);
+      });
+    });
+
+    $("pageMode")?.addEventListener("click", () => changeReaderMode("page"));
+    $("scrollMode")?.addEventListener("click", () => changeReaderMode("scroll"));
+    $("prevPage")?.addEventListener("click", () => changePage(-1));
+    $("nextPage")?.addEventListener("click", () => changePage(1));
+
+    $("year") && ($("year").textContent = new Date().getFullYear());
   }
 
-  function particles() {
-    const canvas = $("particles");
+  async function initializeAuth() {
+    if (!supabaseClient) return;
 
-    if (!canvas) return;
+    try {
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) throw error;
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+      currentUser = data.session?.user || null;
+      updateAccountUI();
 
-    let dots = [];
-    let animationFrame;
-
-    function resize() {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-
-      canvas.width = window.innerWidth * ratio;
-      canvas.height = window.innerHeight * ratio;
-
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-      dots = Array.from({ length: 65 }, () => ({
-        x: Math.random() * window.innerWidth,
-        y: Math.random() * window.innerHeight,
-        r: Math.random() * 1.5 + .3,
-        v: Math.random() * .22 + .04
-      }));
-    }
-
-    function draw() {
-      ctx.clearRect(
-        0,
-        0,
-        window.innerWidth,
-        window.innerHeight
-      );
-
-      ctx.fillStyle = "#e5c77e";
-
-      dots.forEach(dot => {
-        dot.y -= dot.v;
-
-        if (dot.y < 0) {
-          dot.y = window.innerHeight;
-        }
-
-        ctx.globalAlpha = .25;
-        ctx.beginPath();
-        ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      ctx.globalAlpha = 1;
-
-      animationFrame = requestAnimationFrame(draw);
-    }
-
-    window.addEventListener("resize", resize);
-
-    resize();
-    draw();
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        cancelAnimationFrame(animationFrame);
+      if (currentUser) {
+        await loadLibrary();
       } else {
-        cancelAnimationFrame(animationFrame);
-        draw();
+        renderLibrary([]);
       }
-    });
+
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        currentUser = session?.user || null;
+        updateAccountUI();
+
+        if (currentUser) {
+          loadLibrary();
+        } else {
+          renderLibrary([]);
+        }
+      });
+    } catch (error) {
+      console.error("Erro ao verificar sessão:", error);
+    }
   }
 
-  bind();
-  particles();
-  updateSession();
-  searchBooks("subject:fantasy");
+  async function initialize() {
+    bindEvents();
+    initializeSupabase();
+    setAuthMode("login");
 
+    loadFeatured();
+
+    if (supabaseClient) {
+      await initializeAuth();
+    } else {
+      renderLibrary([]);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", initialize);
 })();
