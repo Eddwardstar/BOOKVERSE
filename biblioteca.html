@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#160e20">
+  <title>Minha Biblioteca | BOOKVERSE</title>
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="config.js"></script>
+  <script defer src="biblioteca.js"></script>
+</head>
+
+<body>
+  <canvas id="particles" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">B</span>
+      <span>BOOK<span>VERSE</span></span>
+    </a>
+
+    <nav class="main-nav">
+      <a href="index.html">Início</a>
+      <a href="index.html#explorar">Explorar</a>
+      <a href="biblioteca.html">Minha biblioteca</a>
+    </nav>
+
+    <div class="account-actions">
+      <span id="userLabel" class="user-label">Carregando...</span>
+      <button id="logoutBtn" class="btn btn-outline hidden">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="library-section">
+      <div class="section-heading">
+        <p class="eyebrow">SEU UNIVERSO PARTICULAR</p>
+        <h2>Minha biblioteca</h2>
+        <p class="section-subtitle">
+          Cada livro desbloqueado tem seu próprio lugar aqui.
+        </p>
+        <p id="libraryStatus" class="muted">Preparando sua biblioteca...</p>
+      </div>
+
+      <div id="libraryGrid" class="book-grid">
+        <p class="empty-message">Carregando seus livros...</p>
+      </div>
+
+      <div id="loginNotice" class="hidden">
+        <h2>Seu universo espera por você.</h2>
+        <p>Entre na sua conta para acessar sua biblioteca pessoal.</p>
+        <a class="btn btn-gold" href="index.html?login=1&next=biblioteca.html">
+          Entrar no BOOKVERSE
+        </a>
+      </div>
+
+      <p style="margin-top:45px">
+        <a class="hero-secondary" href="index.html">← Voltar para a página inicial</a>
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand" href="index.html">
+      <span class="brand-mark">B</span>
+      <span>BOOK<span>VERSE</span></span>
+    </a>
+    <p>Um universo de histórias. BOOKVERSE.</p>
+  </footer>
+</body>
+</html>
