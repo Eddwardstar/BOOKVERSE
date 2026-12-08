@@ -1501,3 +1501,273 @@ button:disabled {
     flex: 1;
   }
 }
+
+/* =========================================
+   BOOKVERSE LIBRARY - NOVO VISUAL
+========================================= */
+
+.library-page {
+  min-height: 100vh;
+  padding-bottom: 70px;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(117, 69, 138, .19), transparent 42%),
+    radial-gradient(ellipse at 90% 25%, rgba(166, 79, 36, .10), transparent 38%),
+    var(--bg, #160e20);
+}
+
+.library-page .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  backdrop-filter: blur(18px);
+  background: rgba(22, 14, 32, .82);
+  border-bottom: 1px solid rgba(177, 138, 192, .13);
+}
+
+.library-header {
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 76px 28px 45px;
+}
+
+.library-header h1 {
+  max-width: 760px;
+  margin: 12px 0;
+  color: #f5eaf8;
+  font-family: Georgia, serif;
+  font-size: clamp(2.5rem, 6vw, 4.8rem);
+  font-weight: 500;
+  letter-spacing: -2px;
+  line-height: 1.05;
+}
+
+.library-header p {
+  max-width: 590px;
+  color: #bca9c4;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.library-content {
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.library-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(177, 138, 192, .16);
+}
+
+#libraryCount {
+  color: #d8c2df;
+  font-size: .9rem;
+  letter-spacing: .04em;
+}
+
+.library-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.library-tabs button,
+.library-tabs [data-library-filter] {
+  padding: 10px 19px;
+  border: 1px solid rgba(177, 138, 192, .22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .035);
+  color: #d9c8df;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.library-tabs button:hover,
+.library-tabs [data-library-filter]:hover,
+.library-tabs .active {
+  border-color: #b18ac0;
+  background: rgba(117, 69, 138, .27);
+  color: #fff;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 34px 25px;
+}
+
+.library-book-card,
+.book-grid .book-card {
+  min-width: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: transform .25s ease;
+}
+
+.library-book-card:hover,
+.book-grid .book-card:hover {
+  transform: translateY(-7px);
+}
+
+.library-book-card .book-cover,
+.book-grid .book-card .book-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 2.85;
+  overflow: hidden;
+  border: 1px solid rgba(220, 190, 230, .16);
+  border-radius: 13px 19px 19px 13px;
+  background: linear-gradient(145deg, #35233f, #1b1223);
+  box-shadow:
+    8px 12px 24px rgba(0, 0, 0, .28),
+    inset 5px 0 8px rgba(255, 255, 255, .06);
+}
+
+.library-book-card .book-cover::after,
+.book-grid .book-card .book-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(110deg, rgba(255,255,255,.12), transparent 22%, transparent 75%, rgba(0,0,0,.18));
+}
+
+.library-book-card .book-cover img,
+.book-grid .book-card .book-cover img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform .45s ease;
+}
+
+.library-book-card:hover .book-cover img,
+.book-grid .book-card:hover .book-cover img {
+  transform: scale(1.045);
+}
+
+.library-cover-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  color: #e4c8eb;
+  font-family: Georgia, serif;
+  font-size: 1.1rem;
+  letter-spacing: .12em;
+  text-align: center;
+}
+
+.library-book-card .book-info,
+.book-grid .book-card .book-info {
+  padding: 15px 2px 0;
+}
+
+.library-book-card .book-info h3,
+.book-grid .book-card .book-info h3 {
+  margin: 0 0 7px;
+  color: #f1e5f4;
+  font-family: Georgia, serif;
+  font-size: 1.08rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.library-book-card .book-info > p,
+.book-grid .book-card .book-info > p {
+  margin: 4px 0;
+  color: #bba9c3;
+  font-size: .84rem;
+  line-height: 1.6;
+}
+
+.library-book-card .library-progress {
+  color: #d49b6e !important;
+  font-size: .78rem !important;
+}
+
+.library-book-card .book-description {
+  display: none;
+}
+
+.library-book-card .button,
+.book-grid .book-card .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 13px;
+  padding: 9px 17px;
+  border: 1px solid rgba(177, 138, 192, .35);
+  border-radius: 999px;
+  background: rgba(117, 69, 138, .17);
+  color: #ead9ef;
+  font-size: .82rem;
+  text-decoration: none;
+  transition: .2s ease;
+}
+
+.library-book-card .button:hover,
+.book-grid .book-card .button:hover {
+  border-color: #c49bd1;
+  background: #75458a;
+  color: white;
+}
+
+#libraryEmpty {
+  padding: 65px 20px;
+  color: #c8b5d0;
+  text-align: center;
+  line-height: 1.8;
+}
+
+#libraryEmpty[hidden] {
+  display: none !important;
+}
+
+.library-page .footer {
+  margin-top: 85px;
+  padding: 25px;
+  border-top: 1px solid rgba(177, 138, 192, .13);
+  color: #9985a3;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .library-header {
+    padding: 48px 19px 30px;
+  }
+
+  .library-content {
+    padding: 0 19px;
+  }
+
+  .library-header h1 {
+    letter-spacing: -1px;
+  }
+
+  .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 16px;
+  }
+
+  .library-book-card .book-info h3 {
+    font-size: .98rem;
+  }
+
+  .library-book-card .button {
+    padding: 8px 12px;
+    font-size: .76rem;
+  }
+}
