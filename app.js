@@ -80,9 +80,17 @@
   }
 
   async function searchBooks(q = "subject:fantasy") {
-    $("catalogStatus").textContent = "Buscando no catálogo...";
-    $("bookGrid").innerHTML =
-      '<div class="empty-state">Procurando histórias...</div>';
+    const catalogStatus = $("catalogStatus");
+    const bookGrid = $("bookGrid");
+
+    if (catalogStatus) {
+      catalogStatus.textContent = "Buscando no catálogo...";
+    }
+
+    if (bookGrid) {
+      bookGrid.innerHTML =
+        '<div class="empty-state">Procurando histórias...</div>';
+    }
 
     try {
       const res = await fetch(googleUrl(q));
@@ -95,20 +103,30 @@
 
       state.books = (data.items || []).map(normalizeBook);
 
-      $("catalogStatus").textContent =
-        `${data.totalItems || 0} resultados encontrados`;
+      if (catalogStatus) {
+        catalogStatus.textContent =
+          `${data.totalItems || 0} resultados encontrados`;
+      }
 
       renderBooks();
       renderFeatured();
 
     } catch (e) {
-      $("catalogStatus").textContent = "Catálogo indisponível";
+      if (catalogStatus) {
+        catalogStatus.textContent = "Catálogo indisponível";
+      }
 
-      $("bookGrid").innerHTML =
-        `<div class="empty-state">${esc(e.message)}</div>`;
+      if (bookGrid) {
+        bookGrid.innerHTML =
+          `<div class="empty-state">${esc(e.message)}</div>`;
+      }
 
-      $("featuredGrid").innerHTML =
-        '<div class="empty-state">Não foi possível carregar os destaques agora.</div>';
+      const featuredGrid = $("featuredGrid");
+
+      if (featuredGrid) {
+        featuredGrid.innerHTML =
+          '<div class="empty-state">Não foi possível carregar os destaques agora.</div>';
+      }
     }
   }
 
@@ -145,7 +163,10 @@
   }
 
   function renderBooks() {
-    $("bookGrid").innerHTML = state.books.length
+    const grid = $("bookGrid");
+    if (!grid) return;
+
+    grid.innerHTML = state.books.length
       ? state.books.map(book => card(book)).join("")
       : '<div class="empty-state">Nenhum livro encontrado. Tente outra pesquisa.</div>';
   }
@@ -162,8 +183,11 @@
   }
 
   async function loadLibrary() {
+    const libraryGrid = $("libraryGrid");
+    if (!libraryGrid) return;
+
     if (!sb || !state.user) {
-      $("libraryGrid").innerHTML =
+      libraryGrid.innerHTML =
         '<div class="empty-state">Entre na sua conta para ver sua biblioteca.</div>';
       return;
     }
@@ -175,13 +199,13 @@
     if (error) {
       console.error("Erro ao carregar biblioteca:", error);
 
-      $("libraryGrid").innerHTML =
+      libraryGrid.innerHTML =
         '<div class="empty-state">Não foi possível carregar sua biblioteca agora.</div>';
 
       return;
     }
 
-    $("libraryGrid").innerHTML = data?.length
+    libraryGrid.innerHTML = data?.length
       ? data.map(book => card({
           ...book,
           cover_url: book.cover_url
@@ -191,7 +215,8 @@
 
   async function updateSession() {
     if (!sb) {
-      $("userLabel").textContent = "Configure o Supabase";
+      const label = $("userLabel");
+      if (label) label.textContent = "Configure o Supabase";
       return;
     }
 
@@ -204,14 +229,17 @@
 
     state.user = data.session?.user || null;
 
-    $("userLabel").textContent =
-      state.user?.user_metadata?.display_name ||
-      state.user?.email ||
-      "Visitante";
+    const userLabel = $("userLabel");
+    if (userLabel) {
+      userLabel.textContent =
+        state.user?.user_metadata?.display_name ||
+        state.user?.email ||
+        "Visitante";
+    }
 
-    $("loginOpen").classList.toggle("hidden", !!state.user);
-    $("signupOpen").classList.toggle("hidden", !!state.user);
-    $("logoutBtn").classList.toggle("hidden", !state.user);
+    $("loginOpen")?.classList.toggle("hidden", !!state.user);
+    $("signupOpen")?.classList.toggle("hidden", !!state.user);
+    $("logoutBtn")?.classList.toggle("hidden", !state.user);
 
     await loadLibrary();
   }
@@ -219,50 +247,69 @@
   function openAuth(mode) {
     state.mode = mode;
 
-    $("authTitle").textContent =
-      mode === "signup"
-        ? "Crie sua conta"
-        : "Entre no seu universo";
+    const authTitle = $("authTitle");
+    const authSubmit = $("authSubmit");
+    const nameField = $("nameField");
+    const password = $("password");
+    const switchAuth = $("switchAuth");
+    const authMessage = $("authMessage");
+    const authDialog = $("authDialog");
 
-    $("authSubmit").textContent =
-      mode === "signup"
-        ? "Criar conta"
-        : "Entrar";
+    if (authTitle) {
+      authTitle.textContent =
+        mode === "signup"
+          ? "Crie sua conta"
+          : "Entre no seu universo";
+    }
 
-    $("nameField").classList.toggle(
-      "hidden",
-      mode !== "signup"
-    );
+    if (authSubmit) {
+      authSubmit.textContent =
+        mode === "signup"
+          ? "Criar conta"
+          : "Entrar";
+    }
 
-    $("password").autocomplete =
-      mode === "signup"
-        ? "new-password"
-        : "current-password";
+    nameField?.classList.toggle("hidden", mode !== "signup");
 
-    $("switchAuth").textContent =
-      mode === "signup"
-        ? "Já tem conta? Entrar"
-        : "Ainda não tem conta? Criar conta";
+    if (password) {
+      password.autocomplete =
+        mode === "signup"
+          ? "new-password"
+          : "current-password";
+    }
 
-    $("authMessage").textContent = "";
-    $("authDialog").showModal();
+    if (switchAuth) {
+      switchAuth.textContent =
+        mode === "signup"
+          ? "Já tem conta? Entrar"
+          : "Ainda não tem conta? Criar conta";
+    }
+
+    if (authMessage) authMessage.textContent = "";
+
+    if (authDialog) authDialog.showModal();
   }
 
   async function submitAuth(e) {
     e.preventDefault();
 
+    const authMessage = $("authMessage");
+    const authSubmit = $("authSubmit");
+
     if (!sb) {
-      $("authMessage").textContent =
-        "Configure a URL e a chave pública do Supabase em config.js.";
+      if (authMessage) {
+        authMessage.textContent =
+          "Configure a URL e a chave pública do Supabase em config.js.";
+      }
       return;
     }
 
-    const email = $("email").value.trim();
-    const password = $("password").value;
-    const name = $("displayName").value.trim();
+    const email = $("email")?.value.trim() || "";
+    const password = $("password")?.value || "";
+    const name = $("displayName")?.value.trim() || "";
 
-    $("authSubmit").disabled = true;
-    $("authMessage").textContent = "Aguarde...";
+    if (authSubmit) authSubmit.disabled = true;
+    if (authMessage) authMessage.textContent = "Aguarde...";
 
     try {
       let result;
@@ -275,7 +322,7 @@
             data: {
               display_name: name || "Leitor"
             },
-            emailRedirectTo: location.origin
+            emailRedirectTo: location.origin + location.pathname
           }
         });
       } else {
@@ -286,62 +333,82 @@
       }
 
       if (result.error) {
-        $("authMessage").textContent = result.error.message;
+        if (authMessage) {
+          authMessage.textContent = result.error.message;
+        }
         return;
       }
 
       if (state.mode === "signup" && !result.data.session) {
-        $("authMessage").textContent =
-          "Cadastro criado! Confira sua caixa de entrada e também a pasta de spam para confirmar seu e-mail.";
+        if (authMessage) {
+          authMessage.textContent =
+            "Cadastro criado! Confira sua caixa de entrada e também a pasta de spam para confirmar seu e-mail.";
+        }
         return;
       }
 
-      $("authMessage").textContent = "Conta conectada!";
-      $("authDialog").close();
+      if (authMessage) authMessage.textContent = "Conta conectada!";
+
+      $("authDialog")?.close();
 
       await updateSession();
       toast("Bem-vindo ao BOOKVERSE.");
 
     } catch (error) {
-      $("authMessage").textContent =
-        "Não foi possível concluir. Verifique sua conexão e tente novamente.";
+      if (authMessage) {
+        authMessage.textContent =
+          "Não foi possível concluir. Verifique sua conexão e tente novamente.";
+      }
 
       console.error(error);
 
     } finally {
-      $("authSubmit").disabled = false;
+      if (authSubmit) authSubmit.disabled = false;
     }
   }
 
   async function forgotPassword() {
+    const authMessage = $("authMessage");
+
     if (!sb) {
-      $("authMessage").textContent =
-        "Configure primeiro o Supabase.";
+      if (authMessage) {
+        authMessage.textContent =
+          "Configure primeiro o Supabase.";
+      }
       return;
     }
 
-    const email = $("email").value.trim();
+    const email = $("email")?.value.trim() || "";
 
     if (!email) {
-      $("authMessage").textContent =
-        "Digite seu e-mail primeiro.";
+      if (authMessage) {
+        authMessage.textContent =
+          "Digite seu e-mail primeiro.";
+      }
       return;
     }
 
-    $("authMessage").textContent = "Enviando instruções...";
+    if (authMessage) {
+      authMessage.textContent = "Enviando instruções...";
+    }
 
     try {
       const { error } = await sb.auth.resetPasswordForEmail(email, {
-        redirectTo: location.origin
+        redirectTo: location.origin + location.pathname
       });
 
-      $("authMessage").textContent = error
-        ? error.message
-        : "Se o endereço estiver cadastrado, você receberá as instruções. Verifique também o spam.";
+      if (authMessage) {
+        authMessage.textContent = error
+          ? error.message
+          : "Se o endereço estiver cadastrado, você receberá as instruções. Verifique também o spam.";
+      }
 
     } catch (error) {
-      $("authMessage").textContent =
-        "Não foi possível enviar a solicitação. Tente novamente.";
+      if (authMessage) {
+        authMessage.textContent =
+          "Não foi possível enviar a solicitação. Tente novamente.";
+      }
+
       console.error(error);
     }
   }
@@ -378,8 +445,11 @@
       book.description || "Descrição não disponível.";
 
     const cover = book.cover_url || book.cover || "";
+    const details = $("bookDetails");
 
-    $("bookDetails").innerHTML = `
+    if (!details) return;
+
+    details.innerHTML = `
       <div class="detail-layout">
         <div>
           ${
@@ -431,7 +501,7 @@
       </div>
     `;
 
-    $("bookDialog").showModal();
+    $("bookDialog")?.showModal();
 
     $("readBook")?.addEventListener("click", () => {
       openReader(book);
@@ -459,19 +529,24 @@
       return;
     }
 
-    $("bookDialog").close();
+    $("bookDialog")?.close();
 
-    $("readerTitle").textContent = book.title;
+    const readerTitle = $("readerTitle");
+    const readerContent = $("readerContent");
+
+    if (readerTitle) readerTitle.textContent = book.title;
 
     state.pages = splitPages(data.content_text);
     state.page = 0;
 
     setReaderMode("scroll");
 
-    $("readerContent").textContent = data.content_text;
-    $("readerContent").scrollTop = 0;
+    if (readerContent) {
+      readerContent.textContent = data.content_text;
+      readerContent.scrollTop = 0;
+    }
 
-    $("readerDialog").showModal();
+    $("readerDialog")?.showModal();
 
     await saveProgress(book.id, 1, 0);
   }
@@ -501,33 +576,44 @@
     state.readerMode = mode;
 
     const el = $("readerContent");
+    if (!el) return;
 
     el.classList.toggle("page-mode", mode === "pages");
 
-    $("pageControls").classList.toggle(
+    $("pageControls")?.classList.toggle(
       "hidden",
       mode !== "pages"
     );
 
-    $("readerModeLabel").textContent =
-      mode === "pages"
-        ? "Leitura por páginas"
-        : "Rolagem contínua";
+    const label = $("readerModeLabel");
+
+    if (label) {
+      label.textContent =
+        mode === "pages"
+          ? "Leitura por páginas"
+          : "Rolagem contínua";
+    }
 
     if (mode === "pages") {
       renderPage();
     } else if (state.selected) {
-      $("readerContent").textContent =
-        state.pages.join("\n\n");
+      el.textContent = state.pages.join("\n\n");
     }
   }
 
   function renderPage() {
-    $("readerContent").textContent =
-      state.pages[state.page] || "";
+    const content = $("readerContent");
+    const counter = $("pageCounter");
 
-    $("pageCounter").textContent =
-      `Página ${state.page + 1} de ${state.pages.length}`;
+    if (content) {
+      content.textContent =
+        state.pages[state.page] || "";
+    }
+
+    if (counter) {
+      counter.textContent =
+        `Página ${state.page + 1} de ${state.pages.length}`;
+    }
   }
 
   async function saveProgress(bookId, page, scroll) {
@@ -562,13 +648,32 @@
     );
   }
 
-  function bind() {
-    $("year").textContent = new Date().getFullYear();
+  function bindCardGrid(id) {
+    const container = $(id);
+    if (!container) return;
 
-    $("searchForm").addEventListener("submit", e => {
+    container.addEventListener("click", e => {
+      openCardFromEvent(e, container);
+    });
+
+    container.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openCardFromEvent(e, container);
+      }
+    });
+  }
+
+  function bind() {
+    const year = $("year");
+    if (year) {
+      year.textContent = new Date().getFullYear();
+    }
+
+    $("searchForm")?.addEventListener("submit", e => {
       e.preventDefault();
 
-      const query = $("searchInput").value.trim();
+      const query = $("searchInput")?.value.trim();
 
       if (query) {
         document.querySelectorAll(".chip").forEach(chip => {
@@ -579,7 +684,7 @@
       }
     });
 
-    $("categoryChips").addEventListener("click", e => {
+    $("categoryChips")?.addEventListener("click", e => {
       const button = e.target.closest("[data-query]");
 
       if (!button) return;
@@ -588,57 +693,37 @@
         chip.classList.toggle("active", chip === button);
       });
 
-      $("searchInput").value = "";
+      const searchInput = $("searchInput");
+      if (searchInput) searchInput.value = "";
 
       searchBooks(button.dataset.query);
     });
 
-    $("bookGrid").addEventListener("click", e => {
-      openCardFromEvent(e, $("bookGrid"));
+    bindCardGrid("bookGrid");
+    bindCardGrid("featuredGrid");
+    bindCardGrid("libraryGrid");
+
+    $("loginOpen")?.addEventListener("click", () => {
+      openAuth("login");
     });
 
-    $("featuredGrid").addEventListener("click", e => {
-      openCardFromEvent(e, $("featuredGrid"));
+    $("signupOpen")?.addEventListener("click", () => {
+      openAuth("signup");
     });
 
-    $("libraryGrid").addEventListener("click", e => {
-      openCardFromEvent(e, $("libraryGrid"));
-    });
-
-    $("bookGrid").addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        openCardFromEvent(e, $("bookGrid"));
-      }
-    });
-
-    $("featuredGrid").addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        openCardFromEvent(e, $("featuredGrid"));
-      }
-    });
-
-    $("libraryGrid").addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") {
-        openCardFromEvent(e, $("libraryGrid"));
-      }
-    });
-
-    $("loginOpen").onclick = () => openAuth("login");
-    $("signupOpen").onclick = () => openAuth("signup");
-
-    $("switchAuth").onclick = () => {
+    $("switchAuth")?.addEventListener("click", () => {
       openAuth(
         state.mode === "signup"
           ? "login"
           : "signup"
       );
-    };
+    });
 
-    $("authForm").addEventListener("submit", submitAuth);
+    $("authForm")?.addEventListener("submit", submitAuth);
 
-    $("forgotPassword").onclick = forgotPassword;
+    $("forgotPassword")?.addEventListener("click", forgotPassword);
 
-    $("logoutBtn").onclick = async () => {
+    $("logoutBtn")?.addEventListener("click", async () => {
       if (!sb) return;
 
       const { error } = await sb.auth.signOut();
@@ -650,35 +735,35 @@
 
       await updateSession();
       toast("Você saiu da conta.");
-    };
+    });
 
     document.querySelectorAll("[data-close]").forEach(button => {
       button.addEventListener("click", () => {
-        button.closest("dialog").close();
+        button.closest("dialog")?.close();
       });
     });
 
-    $("scrollMode").onclick = () => {
+    $("scrollMode")?.addEventListener("click", () => {
       setReaderMode("scroll");
-    };
+    });
 
-    $("pageMode").onclick = () => {
+    $("pageMode")?.addEventListener("click", () => {
       setReaderMode("pages");
-    };
+    });
 
-    $("prevPage").onclick = () => {
+    $("prevPage")?.addEventListener("click", () => {
       state.page = Math.max(0, state.page - 1);
       renderPage();
-    };
+    });
 
-    $("nextPage").onclick = () => {
+    $("nextPage")?.addEventListener("click", () => {
       state.page = Math.min(
         state.pages.length - 1,
         state.page + 1
       );
 
       renderPage();
-    };
+    });
 
     if (sb) {
       sb.auth.onAuthStateChange(() => {
@@ -693,7 +778,6 @@
     if (!canvas) return;
 
     const ctx = canvas.getContext("2d");
-
     if (!ctx) return;
 
     let dots = [];
