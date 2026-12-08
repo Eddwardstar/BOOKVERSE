@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#160e20">
+  <title>BOOKVERSE | Um universo de histórias</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="BOOKVERSE início"><span class="brand-mark">B</span><span>BOOK<span>VERSE</span></span></a>
+    <nav>
+      <a href="#explorar">Explorar</a><a href="#biblioteca">Minha biblioteca</a>
+    </nav>
+    <div class="account-actions">
+      <span id="userLabel" class="user-label">Visitante</span>
+      <button class="btn btn-outline" id="loginOpen">Entrar</button>
+      <button class="btn btn-gold" id="signupOpen">Criar conta</button>
+      <button class="btn btn-outline hidden" id="logoutBtn">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">SUA PRÓXIMA HISTÓRIA COMEÇA AQUI</p>
+        <h1>Mil mundos.<br><em>Uma biblioteca.</em></h1>
+        <p>Descubra histórias, guarde seus favoritos e continue lendo de onde parou.</p>
+        <a class="btn btn-gold" href="#explorar">Explorar catálogo <span>↗</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="book-art"><span>BOOKVERSE</span><b>∞</b><small>OPEN A NEW WORLD</small></div></div>
+    </section>
+
+    <section id="explorar" class="section">
+      <div class="section-heading"><div><p class="eyebrow">CATÁLOGO</p><h2>Encontre sua próxima leitura</h2></div><span id="catalogStatus" class="muted">Pesquise no Google Books</span></div>
+      <form id="searchForm" class="searchbar"><span>⌕</span><input id="searchInput" type="search" placeholder="Título, autor ou assunto..." aria-label="Pesquisar livros"><button class="btn btn-gold">Pesquisar</button></form>
+      <div class="chips" id="categoryChips">
+        <button class="chip active" data-query="fantasy">Fantasia</button><button class="chip" data-query="romance">Romance</button><button class="chip" data-query="mystery">Mistério</button><button class="chip" data-query="science fiction">Ficção científica</button><button class="chip" data-query="manga">Mangás</button><button class="chip" data-query="horror">Terror</button>
+      </div>
+      <div id="bookGrid" class="book-grid"><div class="empty-state">Carregando catálogo...</div></div>
+    </section>
+
+    <section id="biblioteca" class="section library-section">
+      <div class="section-heading"><div><p class="eyebrow">SEU ESPAÇO</p><h2>Minha biblioteca</h2></div><span class="muted">Seus livros desbloqueados</span></div>
+      <div id="libraryGrid" class="book-grid"><div class="empty-state">Entre na sua conta para ver sua biblioteca.</div></div>
+    </section>
+    <section class="friends-banner"><div><p class="eyebrow">BOOKVERSE FRIENDS</p><h2>Histórias compartilhadas ficam melhores.</h2><p>Contas autorizadas de amigos podem receber acesso ao catálogo gratuito.</p></div><span class="friends-symbol">✦</span></section>
+  </main>
+
+  <footer><a class="brand" href="#"><span class="brand-mark">B</span><span>BOOK<span>VERSE</span></span></a><p>Um universo de histórias. © <span id="year"></span> BOOKVERSE.</p><p class="fine-print">Disponibilidade de livros completos depende de domínio público ou licença de distribuição.</p></footer>
+
+  <dialog id="authDialog" class="modal">
+    <button class="modal-close" data-close aria-label="Fechar">×</button>
+    <p class="eyebrow">BOOKVERSE ACCOUNT</p><h2 id="authTitle">Entre no seu universo</h2>
+    <form id="authForm">
+      <label id="nameField" class="hidden">Nome<input id="displayName" autocomplete="name"></label>
+      <label>E-mail<input id="email" type="email" autocomplete="email" required></label>
+      <label>Senha<input id="password" type="password" minlength="8" autocomplete="current-password" required></label>
+      <button class="btn btn-gold full" id="authSubmit">Entrar</button>
+    </form>
+    <button class="text-button" id="switchAuth">Ainda não tem conta? Criar conta</button>
+    <button class="text-button" id="forgotPassword">Esqueci minha senha</button>
+    <p id="authMessage" class="message" role="status"></p>
+  </dialog>
+
+  <dialog id="bookDialog" class="modal book-modal">
+    <button class="modal-close" data-close aria-label="Fechar">×</button>
+    <div id="bookDetails"></div>
+  </dialog>
+
+  <dialog id="readerDialog" class="reader-modal">
+    <div class="reader-toolbar"><button class="btn btn-outline" data-close>← Biblioteca</button><div><b id="readerTitle">Leitor BOTH</b><span id="readerModeLabel">Rolagem contínua</span></div><div class="reader-controls"><button class="btn btn-outline" id="scrollMode">Rolagem</button><button class="btn btn-outline" id="pageMode">Páginas</button></div></div>
+    <article id="readerContent" class="reader-content"></article>
+    <div id="pageControls" class="page-controls hidden"><button class="btn btn-outline" id="prevPage">Anterior</button><span id="pageCounter"></span><button class="btn btn-outline" id="nextPage">Próxima</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+</body>
+</html>
