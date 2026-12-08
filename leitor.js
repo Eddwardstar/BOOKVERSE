@@ -2,193 +2,188 @@
 (() => {
   "use strict";
 
-  const config = window.BOOKVERSE_CONFIG;
-
-  if (!config || !window.supabase) {
-    console.error("Configuração do BOOKVERSE não encontrada.");
-    return;
-  }
-
-  const db = window.supabase.createClient(
+  const config = window.BOOKVERSE_CONFIG || {};
+  const client = window.supabase?.createClient(
     config.SUPABASE_URL,
     config.SUPABASE_ANON_KEY
   );
 
+  const $ = (id) => document.getElementById(id);
+
+  const titleElement = $("readerTitle");
+  const authorElement = $("readerAuthor");
+  const contentElement = $("readerContent");
+  const statusElement = $("readerStatus");
+  const navigation = $("readerNavigation");
+
   const params = new URLSearchParams(window.location.search);
   const bookId = params.get("id");
 
-  const el = {
-    title: document.getElementById("readerTitle"),
-    author: document.getElementById("readerAuthor"),
-    content: document.getElementById("readerContent"),
-    status: document.getElementById("readerStatus"),
-    scrollMode: document.getElementById("scrollMode"),
-    pageMode: document.getElementById("pageMode"),
-    navigation: document.getElementById("readerNavigation"),
-    previous: document.getElementById("previousPage"),
-    next: document.getElementById("nextPage"),
-    indicator: document.getElementById("pageIndicator"),
-    decrease: document.getElementById("decreaseFont"),
-    increase: document.getElementById("increaseFont"),
-    theme: document.getElementById("themeToggle"),
-    logout: document.getElementById("logoutBtn")
-  };
-
-  let user = null;
-  let book = null;
-  let mode = "scroll";
-  let fontSize = 19;
-  let pages = [];
+  let currentUser = null;
+  let currentBook = null;
+  let readingMode = "scroll";
   let currentPage = 0;
+  let pages = [];
   let saveTimer = null;
-  let restoredPosition = 0;
+  let fontSize = 18;
 
-  function escapeHTML(value = "") {
-    return String(value).replace(/[&<>"']/g, char => ({
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
-      "'": "&#039;"
+      "'": "&#39;"
     })[char]);
   }
 
-  function showStatus(message) {
-    if (el.status) el.status.textContent = message;
+  function field(book, names, fallback = "") {
+    for (const name of names) {
+      if (book?.[name] !== undefined && book[name] !== null) {
+        return book[name];
+      }
+    }
+    return fallback;
   }
 
-  function splitIntoPages(content) {
-    const paragraphs = String(content || "")
+  function showStatus(message) {
+    if (statusElement) statusElement.textContent = message;
+  }
+
+  function getBookContent(book) {
+    return field(book, [
+      "content_text",
+      "conteudo",
+      "conteúdo",
+      "content",
+      "texto",
+      "texto_completo",
+      "full_text",
+      "body"
+    ], "");
+  }
+
+  function splitIntoPages(text) {
+    const paragraphs = String(text)
       .split(/\n\s*\n/)
-      .map(text => text.trim())
+      .map((part) => part.trim())
       .filter(Boolean);
 
     const result = [];
-    let current = [];
+    let page = [];
     let length = 0;
 
-    paragraphs.forEach(paragraph => {
-      if (length + paragraph.length > 2200 && current.length) {
-        result.push(current);
-        current = [];
+    paragraphs.forEach((paragraph) => {
+      if (length + paragraph.length > 2200 && page.length) {
+        result.push(page.join("\n\n"));
+        page = [];
         length = 0;
       }
 
-      current.push(paragraph);
+      page.push(paragraph);
       length += paragraph.length;
     });
 
-    if (current.length) result.push(current);
-
-    return result;
+    if (page.length) result.push(page.join("\n\n"));
+    return result.length ? result : ["Este livro ainda não possui conteúdo disponível."];
   }
 
-  function renderParagraphs(paragraphs) {
-    return paragraphs.map(paragraph =>
-      `<p>${escapeHTML(paragraph).replace(/\n/g, "<br>")}</p>`
-    ).join("");
+  function renderScrollContent(text) {
+    if (!contentElement) return;
+
+    const paragraphs = String(text)
+      .split(/\n\s*\n/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    contentElement.innerHTML = paragraphs.length
+      ? paragraphs.map((paragraph) =>
+          `<p>${escapeHTML(paragraph).replace(/\n/g, "<br>")}</p>`
+        ).join("")
+      : "<p>Este livro ainda não possui conteúdo disponível.</p>";
+
+    contentElement.style.fontSize = `${fontSize}px`;
+    if (navigation) navigation.hidden = true;
   }
 
-  function applyFontSize() {
-    if (el.content) {
-      el.content.style.setProperty("--reader-font-size", `${fontSize}px`);
+  function renderPage() {
+    if (!contentElement) return;
+
+    const safePage = Math.max(0, Math.min(currentPage, pages.length - 1));
+    currentPage = safePage;
+
+    contentElement.innerHTML = pages[safePage]
+      .split(/\n\s*\n/)
+      .map((paragraph) =>
+        `<p>${escapeHTML(paragraph).replace(/\n/g, "<br>")}</p>`
+      ).join("");
+
+    contentElement.style.fontSize = `${fontSize}px`;
+
+    if (navigation) navigation.hidden = false;
+
+    const indicator = $("pageIndicator");
+    if (indicator) {
+      indicator.textContent = `Página ${currentPage + 1} de ${pages.length}`;
     }
+
+    const previous = $("previousPage");
+    const next = $("nextPage");
+
+    if (previous) previous.disabled = currentPage <= 0;
+    if (next) next.disabled = currentPage >= pages.length - 1;
   }
 
-  function renderScrollMode() {
-    mode = "scroll";
+  function setMode(mode) {
+    readingMode = mode === "pages" ? "pages" : "scroll";
 
-    el.scrollMode.classList.add("active");
-    el.pageMode.classList.remove("active");
-    el.navigation.hidden = true;
+    $("scrollMode")?.classList.toggle("active", readingMode === "scroll");
+    $("pageMode")?.classList.toggle("active", readingMode === "pages");
 
-    el.content.classList.remove("reader-paged");
-    el.content.innerHTML = renderParagraphs(
-      pages.flat()
-    );
-
-    applyFontSize();
-
-    if (restoredPosition > 0) {
-      requestAnimationFrame(() => {
-        const max = document.documentElement.scrollHeight -
-          window.innerHeight;
-
-        window.scrollTo(0, max * restoredPosition);
-      });
+    if (readingMode === "pages") {
+      renderPage();
+    } else {
+      renderScrollContent(getBookContent(currentBook));
     }
-
-    showStatus("Modo de leitura por rolagem.");
-  }
-
-  function renderPageMode() {
-    mode = "pages";
-
-    el.pageMode.classList.add("active");
-    el.scrollMode.classList.remove("active");
-    el.navigation.hidden = false;
-
-    el.content.classList.add("reader-paged");
-
-    renderCurrentPage();
-    showStatus("Modo de leitura por páginas.");
-  }
-
-  function renderCurrentPage() {
-    const page = pages[currentPage] || [];
-
-    el.content.innerHTML = renderParagraphs(page);
-    el.indicator.textContent =
-      `Página ${currentPage + 1} de ${pages.length}`;
-
-    el.previous.disabled = currentPage === 0;
-    el.next.disabled = currentPage >= pages.length - 1;
-
-    applyFontSize();
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
 
     saveProgress();
   }
 
-  function saveProgress() {
-    if (!user || !book) return;
+  async function saveProgress() {
+    if (!client || !currentUser || !currentBook) return;
 
     clearTimeout(saveTimer);
 
     saveTimer = setTimeout(async () => {
-      const maxScroll =
-        document.documentElement.scrollHeight - window.innerHeight;
+      const progress = {
+        user_id: currentUser.id,
+        book_id: currentBook.id,
+        reading_mode: readingMode,
+        current_page: readingMode === "pages" ? currentPage + 1 : 0,
+        scroll_position: readingMode === "scroll"
+          ? Math.round(window.scrollY)
+          : 0
+      };
 
-      const scrollPosition = maxScroll > 0
-        ? Math.min(1, Math.max(0, window.scrollY / maxScroll))
-        : 0;
-
-      const { error } = await db
+      const { error } = await client
         .from("reading_progress")
-        .upsert({
-          user_id: user.id,
-          book_id: book.id,
-          reading_mode: mode,
-          current_page: mode === "pages" ? currentPage + 1 : 1,
-          scroll_position: mode === "scroll" ? scrollPosition : 0,
-          updated_at: new Date().toISOString()
-        }, {
-          onConflict: "user_id,book_id"
-        });
+        .upsert(progress, { onConflict: "user_id,book_id" });
 
       if (error) {
         console.error("Erro ao salvar progresso:", error);
+        showStatus("Não foi possível salvar seu progresso.");
+      } else {
+        showStatus("Progresso salvo.");
       }
-    }, 1000);
+    }, 900);
   }
 
   async function loadProgress() {
-    const { data, error } = await db
+    const { data, error } = await client
       .from("reading_progress")
-      .select("*")
-      .eq("user_id", user.id)
-      .eq("book_id", book.id)
+      .select("reading_mode, current_page, scroll_position")
+      .eq("user_id", currentUser.id)
+      .eq("book_id", currentBook.id)
       .maybeSingle();
 
     if (error) {
@@ -198,149 +193,161 @@
 
     if (!data) return;
 
-    restoredPosition = Number(data.scroll_position) || 0;
+    readingMode = data.reading_mode === "pages" ? "pages" : "scroll";
+    currentPage = Math.max(0, Number(data.current_page || 1) - 1);
 
-    if (data.reading_mode === "pages") {
-      currentPage = Math.min(
-        Math.max(0, Number(data.current_page || 1) - 1),
-        Math.max(0, pages.length - 1)
-      );
-
-      renderPageMode();
+    if (readingMode === "pages") {
+      renderPage();
     } else {
-      renderScrollMode();
+      renderScrollContent(getBookContent(currentBook));
+
+      const position = Number(data.scroll_position || 0);
+      if (position > 0) {
+        setTimeout(() => window.scrollTo(0, position), 250);
+      }
     }
+
+    $("scrollMode")?.classList.toggle("active", readingMode === "scroll");
+    $("pageMode")?.classList.toggle("active", readingMode === "pages");
   }
 
   async function loadBook() {
+    if (!client) {
+      showStatus("A configuração do Supabase não foi carregada.");
+      return;
+    }
+
     if (!bookId) {
       showStatus("Nenhum livro foi selecionado.");
-      el.content.textContent = "Volte para sua biblioteca e escolha um livro.";
       return;
     }
+
+    showStatus("Carregando livro...");
 
     const { data: sessionData, error: sessionError } =
-      await db.auth.getSession();
+      await client.auth.getSession();
 
-    if (sessionError || !sessionData.session) {
-      showStatus("Você precisa entrar na sua conta para ler.");
-      el.content.innerHTML =
-        '<p><a href="index.html">Voltar e entrar no BOOKVERSE</a></p>';
+    if (sessionError) {
+      showStatus("Erro ao verificar sua conta.");
       return;
     }
 
-    user = sessionData.session.user;
+    currentUser = sessionData.session?.user || null;
 
-    const { data, error } = await db
+    if (!currentUser) {
+      showStatus("Entre na sua conta para ler seus livros.");
+      return;
+    }
+
+    const { data: book, error: bookError } = await client
       .from("library_books")
       .select("*")
       .eq("id", bookId)
       .maybeSingle();
 
-    if (error || !data) {
-      showStatus("Livro indisponível.");
-      el.content.textContent =
-        "Este livro não está disponível na sua biblioteca.";
+    if (bookError) {
+      console.error("Erro ao buscar livro:", bookError);
+      showStatus("Erro ao carregar livro: " + bookError.message);
       return;
     }
 
-    book = data;
-
-    el.title.textContent = book.title || "Sem título";
-    el.author.textContent = book.author || "Autor desconhecido";
-
-    if (!book.content_text) {
-      el.content.innerHTML = `
-        <div class="reader-empty">
-          <h2>Conteúdo não disponível</h2>
-          <p>
-            Este livro ainda não possui texto integral cadastrado
-            no BOOKVERSE.
-          </p>
-          <p>Você pode voltar à biblioteca para escolher outro livro.</p>
-          <a href="biblioteca.html">Voltar à biblioteca</a>
-        </div>
-      `;
-
-      showStatus("Texto integral não cadastrado.");
+    if (!book) {
+      showStatus("Livro não encontrado ou sem acesso à sua biblioteca.");
       return;
     }
 
-    pages = splitIntoPages(book.content_text);
+    currentBook = book;
 
-    if (!pages.length) {
-      showStatus("O conteúdo deste livro está vazio.");
+    const title = field(book, ["titulo", "title", "nome", "name"], "Livro sem título");
+    const author = field(book, ["autor", "author", "autoria"], "Autor não informado");
+    const content = getBookContent(book);
+
+    if (titleElement) titleElement.textContent = title;
+    if (authorElement) authorElement.textContent = author;
+
+    if (!content) {
+      if (contentElement) {
+        contentElement.innerHTML =
+          "<p>O livro foi encontrado, mas ainda não há texto disponível para leitura.</p>";
+      }
+      showStatus("Conteúdo do livro não encontrado.");
       return;
     }
 
+    pages = splitIntoPages(content);
+    renderScrollContent(content);
     await loadProgress();
+
+    showStatus("Livro carregado.");
   }
 
-  el.scrollMode.addEventListener("click", () => {
-    renderScrollMode();
-    saveProgress();
-  });
+  $("scrollMode")?.addEventListener("click", () => setMode("scroll"));
+  $("pageMode")?.addEventListener("click", () => setMode("pages"));
 
-  el.pageMode.addEventListener("click", () => {
-    renderPageMode();
-  });
-
-  el.previous.addEventListener("click", () => {
+  $("previousPage")?.addEventListener("click", () => {
     if (currentPage > 0) {
       currentPage--;
-      renderCurrentPage();
+      renderPage();
+      saveProgress();
     }
   });
 
-  el.next.addEventListener("click", () => {
+  $("nextPage")?.addEventListener("click", () => {
     if (currentPage < pages.length - 1) {
       currentPage++;
-      renderCurrentPage();
+      renderPage();
+      saveProgress();
     }
   });
 
-  el.increase.addEventListener("click", () => {
-    fontSize = Math.min(30, fontSize + 1);
-    applyFontSize();
+  $("increaseFont")?.addEventListener("click", () => {
+    fontSize = Math.min(30, fontSize + 2);
+    if (readingMode === "pages") renderPage();
+    else renderScrollContent(getBookContent(currentBook));
   });
 
-  el.decrease.addEventListener("click", () => {
-    fontSize = Math.max(13, fontSize - 1);
-    applyFontSize();
+  $("decreaseFont")?.addEventListener("click", () => {
+    fontSize = Math.max(12, fontSize - 2);
+    if (readingMode === "pages") renderPage();
+    else renderScrollContent(getBookContent(currentBook));
   });
+
+  $("logoutBtn")?.addEventListener("click", async () => {
+    await client.auth.signOut();
+    window.location.href = "index.html";
+  });
+
+  $("themeToggle")?.addEventListener("click", () => {
+    document.documentElement.classList.toggle("light-theme");
+    document.body.classList.toggle("light-theme");
+
+    const light = document.documentElement.classList.contains("light-theme");
+    localStorage.setItem("bookverse-theme", light ? "light" : "dark");
+  });
+
+  if (localStorage.getItem("bookverse-theme") === "light") {
+    document.documentElement.classList.add("light-theme");
+    document.body.classList.add("light-theme");
+  }
 
   window.addEventListener("scroll", () => {
-    if (mode === "scroll") saveProgress();
+    if (readingMode === "scroll") saveProgress();
   });
 
-  if (el.theme) {
-    const savedTheme =
-      localStorage.getItem("bookverse-theme") || "dark";
+  window.addEventListener("beforeunload", () => {
+    if (!client || !currentUser || !currentBook) return;
 
-    document.documentElement.dataset.theme = savedTheme;
+    const progress = {
+      user_id: currentUser.id,
+      book_id: currentBook.id,
+      reading_mode: readingMode,
+      current_page: readingMode === "pages" ? currentPage + 1 : 0,
+      scroll_position: readingMode === "scroll" ? Math.round(window.scrollY) : 0
+    };
 
-    el.theme.addEventListener("click", () => {
-      const next =
-        document.documentElement.dataset.theme === "dark"
-          ? "light"
-          : "dark";
-
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem("bookverse-theme", next);
+    client.from("reading_progress").upsert(progress, {
+      onConflict: "user_id,book_id"
     });
-  }
-
-  if (el.logout) {
-    el.logout.addEventListener("click", async () => {
-      await db.auth.signOut();
-      window.location.href = "index.html";
-    });
-  }
-
-  db.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT") {
-      window.location.href = "index.html";
-    }
   });
 
   loadBook();
