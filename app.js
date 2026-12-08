@@ -1,7 +1,12 @@
 (() => {
   const cfg = window.BOOKVERSE_CONFIG || {};
-  const configured = cfg.SUPABASE_URL?.startsWith("https://") &&
-    cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.startsWith("");
+
+const configured =
+  typeof cfg.SUPABASE_URL === "string" &&
+  cfg.SUPABASE_URL.startsWith("https://") &&
+  typeof cfg.SUPABASE_ANON_KEY === "string" &&
+  cfg.SUPABASE_ANON_KEY.length > 20;
+
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
   const $ = (id) => document.getElementById(id);
   const state = { user: null, mode: "login", books: [], selected: null, pages: [], page: 0, readerMode: "scroll" };
