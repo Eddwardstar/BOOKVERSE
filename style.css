@@ -110,10 +110,9 @@ dialog,
   white-space: nowrap;
 }
 
+/* Evita o símbolo duplicado da marca */
 .brand::before {
-  content: '✦';
-  color: var(--gold);
-  font-size: 1.4rem;
+  content: none;
 }
 
 .main-nav {
@@ -268,11 +267,14 @@ dialog,
   font-size: .78rem;
 }
 
+/* Ilustração do livro */
 .hero-art {
   position: relative;
   min-height: 390px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
 }
 
 .hero-glow {
@@ -328,7 +330,9 @@ dialog,
   position: relative;
   width: 220px;
   height: 260px;
-  transform: rotate(-7deg);
+  margin: 0 auto;
+  transform: rotate(-3deg);
+  transform-origin: center;
   filter: drop-shadow(15px 25px 25px rgba(0, 0, 0, .4));
 }
 
@@ -338,7 +342,7 @@ dialog,
   height: 205px;
   border: 2px solid rgba(240, 212, 155, .5);
   border-radius: 5px 12px 12px 5px;
-  background: linear-gradient(135deg, #6f3e70, #2b1937);
+  overflow: hidden;
   box-shadow: inset 9px 0 10px rgba(0, 0, 0, .25);
 }
 
@@ -348,45 +352,53 @@ dialog,
   inset: 12px;
   border: 1px solid rgba(240, 212, 155, .5);
   border-radius: 3px;
+  pointer-events: none;
 }
 
 .book::after {
   content: 'BOOKVERSE';
   position: absolute;
   top: 45%;
-  left: 0;
-  right: 0;
+  left: 5px;
+  right: 5px;
   color: var(--gold-light);
   font-family: 'Playfair Display', serif;
-  font-size: .75rem;
-  letter-spacing: .13em;
+  font-size: 10px;
+  letter-spacing: 1px;
   text-align: center;
+  white-space: nowrap;
 }
 
 .book-one {
   top: 35px;
   left: 45px;
-  transform: rotate(10deg);
+  transform: rotate(8deg);
   background: linear-gradient(135deg, #8c573e, #3c2130);
 }
 
 .book-two {
   top: 10px;
   left: 20px;
-  transform: rotate(-8deg);
+  transform: rotate(-5deg);
   background: linear-gradient(135deg, #69447c, #24172e);
 }
 
 .book-three {
   top: 55px;
   left: 65px;
-  transform: rotate(20deg);
+  transform: rotate(13deg);
   background: linear-gradient(135deg, #a16b3d, #4a2b2b);
 }
 
 @keyframes twinkle {
-  from { opacity: .45; transform: scale(.8); }
-  to { opacity: 1; transform: scale(1.2); }
+  from {
+    opacity: .45;
+    transform: scale(.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.2);
+  }
 }
 
 .intro-strip {
@@ -515,6 +527,12 @@ dialog,
   color: var(--muted);
   font-size: .78rem;
   line-height: 1.45;
+}
+
+.empty-message {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  line-height: 1.6;
 }
 
 .catalog-section {
@@ -657,7 +675,7 @@ footer {
   font-size: .8rem;
 }
 
-/* Modais nativos */
+/* Modais */
 dialog {
   color: var(--text);
 }
@@ -748,11 +766,6 @@ dialog {
   border: 0;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-#bookDetails {
-  color: var(--muted);
-  line-height: 1.7;
 }
 
 .detail-layout {
@@ -873,6 +886,11 @@ dialog {
   font-weight: 700;
 }
 
+#pageControls button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
 #pageCounter {
   color: var(--muted);
   font-size: .85rem;
@@ -980,7 +998,7 @@ dialog {
   }
 
   .book-stack {
-    transform: scale(.82) rotate(-7deg);
+    transform: scale(.82) rotate(-3deg);
   }
 
   .intro-strip {
