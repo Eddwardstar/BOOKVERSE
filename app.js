@@ -9,6 +9,8 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const isLibraryPage = window.location.pathname.endsWith("biblioteca.html");
+
   let supabaseClient = null;
   let currentUser = null;
   let currentBook = null;
@@ -89,10 +91,6 @@
     );
   }
 
-  // -----------------------------
-  // AUTENTICAÇÃO
-  // -----------------------------
-
   function setAuthMode(mode) {
     authMode = mode;
 
@@ -142,12 +140,13 @@
       return;
     }
 
-    if (authMode === "signup" && password.length < 6) {
-      showAuthMessage("A senha precisa ter pelo menos 6 caracteres.", true);
+    if (authMode === "signup" && password.length < 8) {
+      showAuthMessage("A senha precisa ter pelo menos 8 caracteres.", true);
       return;
     }
 
     const submit = $("authSubmit");
+
     if (submit) {
       submit.disabled = true;
       submit.textContent = "Aguarde...";
@@ -155,7 +154,7 @@
 
     try {
       if (authMode === "signup") {
-        const redirectURL = window.location.origin + window.location.pathname;
+        const redirectURL = new URL("index.html", window.location.href).href;
 
         const { data, error } = await supabaseClient.auth.signUp({
           email,
@@ -174,11 +173,14 @@
           currentUser = data.user;
           updateAccountUI();
           closeDialog("authDialog");
-          await loadLibrary();
           toast("Conta criada com sucesso!");
+
+          if (isLibraryPage) {
+            await loadLibrary();
+          }
         } else {
           showAuthMessage(
-            "Cadastro realizado! Verifique seu email para confirmar a conta. Confira também o spam."
+            "Cadastro realizado! Confirme seu email para ativar sua conta. Confira também o spam."
           );
         }
       } else {
@@ -192,8 +194,11 @@
         currentUser = data.user;
         updateAccountUI();
         closeDialog("authDialog");
-        await loadLibrary();
         toast("Login realizado com sucesso!");
+
+        if (isLibraryPage) {
+          await loadLibrary();
+        }
       }
     } catch (error) {
       console.error("Erro de autenticação:", error);
@@ -220,7 +225,7 @@
     }
 
     try {
-      const redirectURL = window.location.origin + window.location.pathname;
+      const redirectURL = new URL("index.html", window.location.href).href;
 
       const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
         redirectTo: redirectURL
@@ -229,7 +234,7 @@
       if (error) throw error;
 
       showAuthMessage(
-        "Se o email estiver cadastrado, você receberá as instruções de recuperação. Confira o spam também."
+        "Se o email estiver cadastrado, você receberá as instruções. Confira o spam também."
       );
     } catch (error) {
       console.error("Erro ao recuperar senha:", error);
@@ -250,6 +255,12 @@
 
     currentUser = null;
     updateAccountUI();
+
+    if (isLibraryPage) {
+      window.location.replace("index.html");
+      return;
+    }
+
     renderLibrary([]);
     toast("Você saiu da sua conta.");
   }
@@ -278,10 +289,6 @@
     }
   }
 
-  // -----------------------------
-  // GOOGLE BOOKS
-  // -----------------------------
-
   function normalizeBook(item) {
     const info = item.volumeInfo || {};
     const imageLinks = info.imageLinks || {};
@@ -291,10 +298,7 @@
       title: info.title || "Livro sem título",
       author: (info.authors || ["Autor desconhecido"]).join(", "),
       description: info.description || "Descrição não disponível.",
-      cover:
-        imageLinks.thumbnail ||
-        imageLinks.smallThumbnail ||
-        "",
+      cover: imageLinks.thumbnail || imageLinks.smallThumbnail || "",
       published: info.publishedDate || "",
       publisher: info.publisher || "",
       pageCount: info.pageCount || 0,
@@ -349,6 +353,7 @@
     `;
 
     card.addEventListener("click", () => showBook(book));
+
     card.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -391,7 +396,6 @@
 
     try {
       const books = await searchBooks(query);
-
       renderBooks(gridId, books);
 
       setStatus(
@@ -406,6 +410,8 @@
   }
 
   async function loadFeatured() {
+    if (!$("featuredGrid")) return;
+
     try {
       const books = await searchBooks("fantasy fiction classics", 8);
       renderBooks("featuredGrid", books, "Os destaques aparecerão aqui.");
@@ -414,10 +420,6 @@
       renderBooks("featuredGrid", [], "Não foi possível carregar os destaques.");
     }
   }
-
-  // -----------------------------
-  // DETALHES DO LIVRO
-  // -----------------------------
 
   function showBook(book) {
     currentBook = book;
@@ -452,17 +454,25 @@
     openDialog("bookDialog");
   }
 
-  // -----------------------------
-  // BIBLIOTECA
-  // -----------------------------
-
   function renderLibrary(books) {
+    const notice = $("libraryLoginNotice");
+
+    if (!currentUser) {
+      if (notice) {
+        notice.textContent = "Entre na sua conta para acessar sua biblioteca pessoal.";
+        notice.classList.remove("hidden");
+      }
+
+      renderBooks("libraryGrid", [], "Entre na sua conta para ver seus livros.");
+      return;
+    }
+
+    if (notice) notice.classList.add("hidden");
+
     renderBooks(
       "libraryGrid",
       books,
-      currentUser
-        ? "Sua biblioteca ainda está vazia."
-        : "Entre na sua conta para acessar sua biblioteca."
+      "Sua biblioteca ainda está vazia. Explore o catálogo para descobrir livros."
     );
   }
 
@@ -494,14 +504,10 @@
       renderLibrary(books);
     } catch (error) {
       console.error("Não foi possível carregar a biblioteca:", error);
-      renderLibrary([]);
-      toast("Não foi possível carregar sua biblioteca.");
+      renderBooks("libraryGrid", [], "Não foi possível carregar sua biblioteca.");
+      toast("Verifique a configuração da tabela library_books.");
     }
   }
-
-  // -----------------------------
-  // LEITOR
-  // -----------------------------
 
   function splitIntoPages(text, maxCharacters = 1800) {
     const paragraphs = String(text || "")
@@ -549,6 +555,7 @@
         }
 
         const suffix = parameters.toString() ? `?${parameters}` : "";
+
         const response = await fetch(
           `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(book.id)}${suffix}`
         );
@@ -568,7 +575,7 @@
     if (!text) {
       text =
         "A prévia deste livro não está disponível neste momento.\n\n" +
-        "Você pode consultar a página do livro no Google Books para verificar se existe uma amostra autorizada.";
+        "Consulte a página do livro no Google Books para verificar se existe uma amostra autorizada.";
     }
 
     readerPages = splitIntoPages(text);
@@ -586,17 +593,21 @@
     if (readerMode === "page") {
       content.classList.add("page-mode");
       content.textContent = readerPages[readerPage] || "";
+
       if (controls) controls.classList.remove("hidden");
+
       if (counter) {
         counter.textContent = `${readerPage + 1} / ${readerPages.length}`;
       }
     } else {
       content.classList.remove("page-mode");
       content.textContent = readerPages.join("\n\n");
+
       if (controls) controls.classList.add("hidden");
     }
 
     $("prevPage")?.toggleAttribute("disabled", readerPage <= 0);
+
     $("nextPage")?.toggleAttribute(
       "disabled",
       readerPage >= readerPages.length - 1
@@ -605,6 +616,14 @@
 
   function changeReaderMode(mode) {
     readerMode = mode === "page" ? "page" : "scroll";
+
+    const label = $("readerModeLabel");
+
+    if (label) {
+      label.textContent =
+        readerMode === "page" ? "Leitura por páginas" : "Rolagem contínua";
+    }
+
     renderReader();
   }
 
@@ -616,10 +635,6 @@
 
     renderReader();
   }
-
-  // -----------------------------
-  // EVENTOS E INICIALIZAÇÃO
-  // -----------------------------
 
   function bindEvents() {
     $("loginOpen")?.addEventListener("click", () => {
@@ -650,6 +665,7 @@
 
     ["authDialog", "bookDialog", "readerDialog"].forEach((id) => {
       const dialog = $(id);
+
       dialog?.addEventListener("click", (event) => {
         if (event.target === dialog) closeDialog(id);
       });
@@ -669,7 +685,10 @@
         chip.classList.add("active");
 
         const query = chip.dataset.query || chip.textContent.trim();
-        if ($("searchInput")) $("searchInput").value = query;
+
+        if ($("searchInput")) {
+          $("searchInput").value = query;
+        }
 
         searchAndRender(query);
       });
@@ -680,7 +699,8 @@
     $("prevPage")?.addEventListener("click", () => changePage(-1));
     $("nextPage")?.addEventListener("click", () => changePage(1));
 
-    $("year") && ($("year").textContent = new Date().getFullYear());
+    const year = $("year");
+    if (year) year.textContent = new Date().getFullYear();
   }
 
   async function initializeAuth() {
@@ -688,29 +708,46 @@
 
     try {
       const { data, error } = await supabaseClient.auth.getSession();
+
       if (error) throw error;
 
       currentUser = data.session?.user || null;
       updateAccountUI();
 
-      if (currentUser) {
-        await loadLibrary();
-      } else {
+      if (isLibraryPage && !currentUser) {
         renderLibrary([]);
+        setAuthMode("login");
+
+        setTimeout(() => {
+          openDialog("authDialog");
+          showAuthMessage("Entre na sua conta para acessar sua biblioteca.");
+        }, 250);
+
+        return;
+      }
+
+      if (isLibraryPage && currentUser) {
+        await loadLibrary();
       }
 
       supabaseClient.auth.onAuthStateChange((_event, session) => {
         currentUser = session?.user || null;
         updateAccountUI();
 
-        if (currentUser) {
-          loadLibrary();
-        } else {
-          renderLibrary([]);
+        if (isLibraryPage) {
+          if (currentUser) {
+            loadLibrary();
+          } else {
+            window.location.replace("index.html");
+          }
         }
       });
     } catch (error) {
       console.error("Erro ao verificar sessão:", error);
+
+      if (isLibraryPage) {
+        toast("Não foi possível verificar sua conta.");
+      }
     }
   }
 
@@ -719,10 +756,20 @@
     initializeSupabase();
     setAuthMode("login");
 
-    loadFeatured();
+    if (!isLibraryPage) {
+      loadFeatured();
+    }
 
     if (supabaseClient) {
       await initializeAuth();
+    } else if (isLibraryPage) {
+      renderLibrary([]);
+      setAuthMode("login");
+
+      setTimeout(() => {
+        openDialog("authDialog");
+        showAuthMessage("O sistema de contas não está disponível.", true);
+      }, 250);
     } else {
       renderLibrary([]);
     }
