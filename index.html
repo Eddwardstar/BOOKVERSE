@@ -1,18 +1,18 @@
 
-<!DOCTYPE html>
-<html lang="pt-BR">
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#17151d">
-  <meta name="description" content="BOOKVERSE: descubra livros, explore histórias e construa sua biblioteca pessoal.">
+  <meta name="theme-color" content="#160e20">
+  <meta name="description" content="BOOKVERSE: descubra livros, explore histórias e construa sua biblioteca digital.">
 
-  <title>BOOKVERSE | Sua próxima história começa aqui</title>
+  <title>BOOKVERSE | Um universo de histórias</title>
 
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="style.css">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -21,159 +21,174 @@
 </head>
 
 <body>
-  <div class="site-shell">
 
-    <header class="topbar">
-      <a class="brand" href="index.html">
-        <span class="brand-icon">B.</span>
-        <span>BOOK<span class="brand-accent">VERSE</span></span>
-      </a>
+  <header class="topbar">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">B</span>
+      <span>BOOKVERSE</span>
+    </a>
 
-      <nav class="main-nav" aria-label="Navegação principal">
-        <a href="#inicio">Início</a>
-        <a href="#catalogo">Explorar</a>
-        <a href="#destaques">Destaques</a>
-        <a href="biblioteca.html">Minha biblioteca</a>
-      </nav>
+    <nav class="main-nav" id="mainNav">
+      <a href="#inicio">Início</a>
+      <a href="#explorar">Explorar</a>
+      <a href="biblioteca.html">Minha biblioteca</a>
+    </nav>
 
-      <div class="header-actions">
-        <button id="themeToggle" class="icon-button" type="button" aria-label="Alternar tema">
-          ◐
-        </button>
+    <div class="header-actions">
+      <button class="icon-button" id="themeToggle" type="button" aria-label="Alternar tema">
+        ◐
+      </button>
 
-        <span id="userLabel" class="user-label">Visitante</span>
+      <span id="userLabel"></span>
 
-        <button id="loginOpen" class="button button-outline" type="button">
-          Entrar
-        </button>
+      <button class="button button-outline" id="loginOpen" type="button">
+        Entrar
+      </button>
 
-        <button id="signupOpen" class="button button-primary" type="button">
-          Criar conta
-        </button>
+      <button class="button button-primary" id="signupOpen" type="button">
+        Criar conta
+      </button>
 
-        <button id="logoutBtn" class="button button-outline" type="button" hidden>
-          Sair
-        </button>
-      </div>
+      <button class="button button-outline" id="logoutBtn" type="button" hidden>
+        Sair
+      </button>
 
-      <button id="mobileMenuToggle" class="icon-button mobile-menu-toggle" type="button" aria-label="Abrir menu">
+      <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Abrir menu">
         ☰
       </button>
-    </header>
+    </div>
+  </header>
 
-    <main>
-      <section id="inicio" class="hero">
-        <div class="hero-content">
-          <span class="eyebrow">SUA PRÓXIMA HISTÓRIA COMEÇA AQUI</span>
+  <main>
 
-          <h1>
-            Um universo inteiro<br>
-            <em>entre páginas.</em>
-          </h1>
+    <section class="hero" id="inicio">
+      <div class="hero-content">
+        <span class="eyebrow">SEU PRÓXIMO UNIVERSO COMEÇA AQUI</span>
 
-          <p>
-            Descubra histórias, encontre novos autores e organize
-            suas próximas leituras em um só lugar.
-          </p>
+        <h1>
+          Existem histórias<br>
+          que <span>merecem ser vividas.</span>
+        </h1>
 
-          <div class="hero-actions">
-            <a href="#catalogo" class="button button-primary button-large">
-              Explorar livros
-            </a>
+        <p>
+          Explore novos mundos, descubra autores e encontre
+          histórias que vão acompanhar você muito além da última página.
+        </p>
 
-            <a href="biblioteca.html" class="button button-outline button-large">
-              Minha biblioteca
-            </a>
-          </div>
+        <div class="hero-actions">
+          <a href="#explorar" class="button button-primary">
+            Explorar livros
+          </a>
 
-          <div class="hero-note">
-            <span>✦</span>
-            Milhares de histórias para descobrir.
-          </div>
+          <a href="biblioteca.html" class="button button-outline">
+            Minha biblioteca
+          </a>
         </div>
 
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-art-glow"></div>
-          <div class="hero-book hero-book-back"></div>
-          <div class="hero-book hero-book-middle"></div>
-          <div class="hero-book hero-book-front">
-            <span>THE ART OF</span>
-            <strong>STORIES</strong>
-            <small>BOOKVERSE EDITION</small>
-          </div>
-          <span class="hero-star star-one">✦</span>
-          <span class="hero-star star-two">✧</span>
-          <span class="hero-star star-three">✦</span>
+        <div class="hero-note">
+          <span>✦</span>
+          Um universo inteiro de possibilidades literárias.
         </div>
-      </section>
+      </div>
 
-      <section class="benefits-strip" aria-label="Recursos">
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-art-glow"></div>
+
+        <div class="hero-book hero-book-back">
+          <span>THE</span>
+          <strong>UNKNOWN</strong>
+        </div>
+
+        <div class="hero-book hero-book-front">
+          <span>BOOKVERSE</span>
+          <strong>Beyond<br>the pages</strong>
+          <small>EVERY STORY IS A NEW WORLD</small>
+        </div>
+
+        <span class="hero-star star-one">✦</span>
+        <span class="hero-star star-two">✧</span>
+        <span class="hero-star star-three">✦</span>
+      </div>
+    </section>
+
+    <section class="benefits-strip">
+      <div class="benefit">
+        <span>✧</span>
         <div>
-          <span>⌕</span>
-          <p><strong>Descubra</strong><small>Novas histórias</small></p>
+          <strong>Descubra</strong>
+          <small>Novas histórias</small>
         </div>
+      </div>
+
+      <div class="benefit">
+        <span>⌕</span>
         <div>
-          <span>▤</span>
-          <p><strong>Organize</strong><small>Sua coleção</small></p>
+          <strong>Explore</strong>
+          <small>Milhares de livros</small>
         </div>
+      </div>
+
+      <div class="benefit">
+        <span>♡</span>
         <div>
-          <span>◷</span>
-          <p><strong>Continue</strong><small>De onde parou</small></p>
+          <strong>Favorite</strong>
+          <small>Seus livros preferidos</small>
         </div>
+      </div>
+
+      <div class="benefit">
+        <span>▤</span>
         <div>
-          <span>✧</span>
-          <p><strong>Explore</strong><small>Novos universos</small></p>
+          <strong>Organize</strong>
+          <small>Sua biblioteca</small>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section id="destaques" class="content-section">
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">ESCOLHAS DA BOOKVERSE</span>
-            <h2>Livros em destaque</h2>
-            <p>Histórias que merecem um lugar na sua estante.</p>
-          </div>
-          <span class="section-index">01 / DESTAQUES</span>
+    <section class="featured-section">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">UMA SELEÇÃO ESPECIAL</span>
+          <h2>Descobertas do momento</h2>
+          <p>Algumas histórias para começar sua próxima jornada.</p>
         </div>
+      </div>
 
-        <div id="featuredGrid" class="book-grid">
-          <p class="loading-state">Carregando destaques...</p>
+      <div class="book-grid featured-grid" id="featuredGrid">
+        <div class="loading-state">Preparando suas descobertas...</div>
+      </div>
+    </section>
+
+    <section class="catalog-section" id="explorar">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">EXPLORE O BOOKVERSE</span>
+          <h2>Encontre sua próxima leitura</h2>
+          <p>Pesquise por título, autor ou descubra um novo gênero.</p>
         </div>
-      </section>
+      </div>
 
-      <section id="catalogo" class="content-section catalog-section">
-        <div class="section-heading">
-          <div>
-            <span class="eyebrow">EXPLORE O CATÁLOGO</span>
-            <h2>Encontre sua próxima leitura</h2>
-            <p>Pesquise por título, autor ou gênero.</p>
-          </div>
-          <span id="catalogStatus" class="catalog-status">Preparando catálogo...</span>
-        </div>
+      <form class="search-form" id="searchForm">
+        <span class="search-icon">⌕</span>
 
-        <form id="searchForm" class="search-bar">
-          <span class="search-symbol">⌕</span>
-          <input
-            id="searchInput"
-            type="search"
-            placeholder="Digite o título ou nome do autor..."
-            aria-label="Pesquisar livros por título ou autor"
-            autocomplete="off"
-          >
-          <button class="button button-primary" type="submit">
-            Pesquisar
-          </button>
-          <button id="clearSearch" class="button button-outline" type="button">
-            Limpar
-          </button>
-        </form>
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Pesquisar livros ou autores..."
+          autocomplete="off"
+        >
 
-        <div class="filter-heading">
-          <span>GÊNEROS LITERÁRIOS</span>
-          <span class="filter-line"></span>
-        </div>
+        <button type="button" id="clearSearch" aria-label="Limpar pesquisa">
+          ×
+        </button>
 
-        <div id="categoryChips" class="category-chips">
+        <button type="submit" class="button button-primary">
+          Pesquisar
+        </button>
+      </form>
+
+      <div class="catalog-toolbar">
+        <div class="category-chips" id="categoryChips">
           <button class="category-chip active" type="button" data-category="all">Todos</button>
           <button class="category-chip" type="button" data-category="fiction">Ficção</button>
           <button class="category-chip" type="button" data-category="fantasy">Fantasia</button>
@@ -181,114 +196,130 @@
           <button class="category-chip" type="button" data-category="mystery">Mistério</button>
           <button class="category-chip" type="button" data-category="horror">Terror</button>
           <button class="category-chip" type="button" data-category="science">Ficção científica</button>
-          <button class="category-chip" type="button" data-category="business">Negócios</button>
+          <button class="category-chip" type="button" data-category="business">Desenvolvimento</button>
           <button class="category-chip" type="button" data-category="manga">Mangás</button>
         </div>
 
-        <div class="results-toolbar">
-          <span id="resultsCount">Livros encontrados</span>
+        <select id="sortBooks" aria-label="Ordenar livros">
+          <option value="relevance">Relevância</option>
+          <option value="title">Título</option>
+          <option value="rating">Avaliação</option>
+        </select>
+      </div>
 
-          <label class="sort-control">
-            Ordenar:
-            <select id="sortBooks">
-              <option value="relevance">Relevância</option>
-              <option value="title">Título A-Z</option>
-              <option value="rating">Melhor avaliação</option>
-            </select>
-          </label>
-        </div>
+      <div class="catalog-info">
+        <span id="resultsCount">Explore nosso catálogo</span>
+        <span id="catalogStatus"></span>
+      </div>
 
-        <div id="bookGrid" class="book-grid">
-          <p class="loading-state">Carregando catálogo...</p>
-        </div>
+      <div class="book-grid" id="bookGrid">
+        <div class="loading-state">Carregando catálogo...</div>
+      </div>
+    </section>
 
-        <div id="loadMoreArea" class="load-more-area" hidden>
-          <button id="loadMoreBtn" class="button button-outline" type="button">
-            Carregar mais livros
-          </button>
-        </div>
-      </section>
+    <section class="library-promo">
+      <div class="library-promo-content">
+        <span class="eyebrow">SEU ESPAÇO LITERÁRIO</span>
+        <h2>Uma biblioteca que acompanha você.</h2>
+        <p>
+          Guarde seus favoritos e mantenha suas descobertas organizadas
+          em um espaço dedicado às suas leituras.
+        </p>
 
-      <section class="library-promo">
-        <div>
-          <span class="eyebrow">SEU ESPAÇO PARTICULAR</span>
-          <h2>Uma estante.<br><em>Mil possibilidades.</em></h2>
-          <p>Guarde seus livros, acompanhe suas leituras e organize sua coleção.</p>
-          <a href="biblioteca.html" class="button button-primary">
-            Acessar minha biblioteca
-          </a>
-        </div>
-        <div class="library-promo-art" aria-hidden="true">
-          <span>BOOKVERSE</span>
-          <strong>YOUR<br>OWN<br>LIBRARY</strong>
-          <small>EST. 2026</small>
-        </div>
-      </section>
-    </main>
+        <a href="biblioteca.html" class="button button-primary">
+          Acessar minha biblioteca
+        </a>
+      </div>
 
-    <footer class="footer">
-      <a class="brand" href="index.html">
-        <span class="brand-icon">B.</span>
-        <span>BOOK<span class="brand-accent">VERSE</span></span>
-      </a>
+      <div class="library-promo-art" aria-hidden="true">
+        <span>▤</span>
+        <span>✧</span>
+        <span>BOOKVERSE</span>
+      </div>
+    </section>
 
-      <p>Um universo de histórias.</p>
-      <p>© <span id="year"></span> BOOKVERSE.</p>
-      <a href="biblioteca.html">Minha biblioteca</a>
-    </footer>
-  </div>
+  </main>
 
-  <!-- AUTENTICAÇÃO -->
-  <dialog id="authDialog" class="modal">
-    <button class="modal-close" type="button" data-close="authDialog" aria-label="Fechar">×</button>
+  <footer class="footer">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">B</span>
+      <span>BOOKVERSE</span>
+    </a>
 
-    <div class="modal-heading">
-      <span class="modal-brand">B.</span>
-      <span class="eyebrow">BOOKVERSE ACCOUNT</span>
-      <h2 id="authTitle">Entre no seu universo</h2>
-      <p id="authDescription">Acesse sua conta para continuar.</p>
-    </div>
+    <p>Um universo de histórias, infinitas possibilidades.</p>
+    <small>© 2026 BOOKVERSE. Todos os direitos reservados.</small>
+  </footer>
 
-    <form id="authForm">
-      <label id="nameField" hidden>
-        Nome
-        <input id="displayName" type="text" autocomplete="name">
-      </label>
-
-      <label>
-        E-mail
-        <input id="email" type="email" autocomplete="email" required>
-      </label>
-
-      <label>
-        Senha
-        <input id="password" type="password" minlength="8" autocomplete="current-password" required>
-      </label>
-
-      <button id="authSubmit" class="button button-primary button-full" type="submit">
-        Entrar
+  <!-- MODAL DE AUTENTICAÇÃO -->
+  <dialog class="modal" id="authDialog">
+    <div class="modal-content">
+      <button class="modal-close" type="button" data-close="authDialog" aria-label="Fechar">
+        ×
       </button>
-    </form>
 
-    <button id="switchAuth" class="text-button" type="button">
-      Ainda não tem conta? Criar conta
-    </button>
+      <span class="eyebrow">BEM-VINDO AO BOOKVERSE</span>
+      <h2 id="authTitle">Entrar na sua conta</h2>
+      <p id="authDescription">Continue sua jornada literária.</p>
 
-    <button id="forgotPassword" class="text-button" type="button">
-      Esqueci minha senha
-    </button>
+      <form id="authForm">
+        <div id="nameField" hidden>
+          <label for="displayName">Nome</label>
+          <input
+            type="text"
+            id="displayName"
+            placeholder="Como deseja ser chamado?"
+          >
+        </div>
 
-    <p id="authMessage" class="form-message" role="status"></p>
+        <label for="email">E-mail</label>
+        <input
+          type="email"
+          id="email"
+          placeholder="seuemail@exemplo.com"
+          required
+        >
+
+        <label for="password">Senha</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Sua senha"
+          minlength="8"
+          required
+        >
+
+        <button class="button button-primary auth-submit" id="authSubmit" type="submit">
+          Entrar
+        </button>
+      </form>
+
+      <button class="text-button" id="forgotPassword" type="button">
+        Esqueceu sua senha?
+      </button>
+
+      <p class="auth-switch">
+        <span id="switchText">Ainda não tem uma conta?</span>
+        <button class="text-button" id="switchAuth" type="button">
+          Criar conta
+        </button>
+      </p>
+
+      <p class="auth-message" id="authMessage" role="status"></p>
+    </div>
   </dialog>
 
-  <!-- DETALHES DO LIVRO -->
-  <dialog id="bookDialog" class="modal book-modal">
-    <button class="modal-close" type="button" data-close="bookDialog" aria-label="Fechar">×</button>
-    <div id="bookDetails"></div>
+  <!-- MODAL DE DETALHES DO LIVRO -->
+  <dialog class="modal book-modal" id="bookDialog">
+    <div class="modal-content">
+      <button class="modal-close" type="button" data-close="bookDialog" aria-label="Fechar">
+        ×
+      </button>
+
+      <div id="bookDetails"></div>
+    </div>
   </dialog>
 
-  <!-- NOTIFICAÇÕES -->
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status"></div>
 
 </body>
 </html>
