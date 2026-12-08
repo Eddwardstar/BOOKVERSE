@@ -1,11 +1,44 @@
+
 (() => {
   "use strict";
 
-  const config = window.BOOKVERSE_CONFIG || {};
-  const $ = id => document.getElementById(id);
+  const config = window.BOOKVERSE_CONFIG;
 
-  let supabaseClient = null;
-  let currentUser = null;
+  if (!config || !window.supabase) {
+    console.error("Configuração do BOOKVERSE não encontrada.");
+    return;
+  }
+
+  const db = window.supabase.createClient(
+    config.SUPABASE_URL,
+    config.SUPABASE_ANON_KEY
+  );
+
+  const elements = {
+    grid: document.getElementById("libraryGrid"),
+    empty: document.getElementById("libraryEmpty"),
+    count: document.getElementById("libraryCount"),
+    login: document.getElementById("loginOpen"),
+    logout: document.getElementById("logoutBtn"),
+    user: document.getElementById("userLabel"),
+    theme: document.getElementById("themeToggle"),
+    toast: document.getElementById("toast")
+  };
+
+  let books = [];
+  let progress = [];
+  let currentFilter = "all";
+
+  function notify(message) {
+    if (!elements.toast) return;
+
+    elements.toast.textContent = message;
+    elements.toast.classList.add("show");
+
+    setTimeout(() => {
+      elements.toast.classList.remove("show");
+    }, 3000);
+  }
 
   function escapeHTML(value = "") {
     return String(value).replace(/[&<>"']/g, char => ({
@@ -17,160 +50,219 @@
     })[char]);
   }
 
-  function showStatus(message) {
-    const status = $("libraryStatus");
-    if (status) status.textContent = message;
+  function getProgress(bookId) {
+    return progress.find(item => item.book_id === bookId);
   }
 
-  function showLoginNotice() {
-    $("libraryGrid")?.classList.add("hidden");
-    $("loginNotice")?.classList.remove("hidden");
-
-    if ($("userLabel")) {
-      $("userLabel").textContent = "Visitante";
+  function updateUser(user) {
+    if (elements.user) {
+      elements.user.textContent =
+        user?.user_metadata?.display_name ||
+        user?.email ||
+        "";
     }
 
-    showStatus("Entre para acessar seus livros.");
-  }
-
-  function initializeSupabase() {
-    if (
-      !config.SUPABASE_URL ||
-      !config.SUPABASE_ANON_KEY ||
-      !window.supabase
-    ) {
-      showStatus("Não foi possível conectar ao sistema de contas.");
-      return false;
+    if (elements.login) {
+      elements.login.hidden = Boolean(user);
     }
 
-    supabaseClient = window.supabase.createClient(
-      config.SUPABASE_URL,
-      config.SUPABASE_ANON_KEY
-    );
-
-    return true;
+    if (elements.logout) {
+      elements.logout.hidden = !user;
+    }
   }
 
-  function createBookCard(book) {
-    const card = document.createElement("a");
-    card.className = "book-card";
-    card.href = `leitor.html?id=${encodeURIComponent(book.id)}`;
-    card.style.textDecoration = "none";
-    card.setAttribute("aria-label", `Abrir ${book.title}`);
+  async function checkSession() {
+    const { data, error } = await db.auth.getSession();
 
-    const cover = book.cover_url
-      ? `<img src="${escapeHTML(book.cover_url)}"
-          alt="Capa de ${escapeHTML(book.title)}"
-          loading="lazy">`
-      : `<div class="cover-placeholder">
-          ${escapeHTML(book.title)}
-        </div>`;
+    if (error) {
+      notify("Não foi possível verificar sua sessão.");
+      return null;
+    }
 
-    card.innerHTML = `
-      <div class="cover-wrap">${cover}</div>
-      <h3>${escapeHTML(book.title)}</h3>
-      <p>${escapeHTML(book.author || "Autor desconhecido")}</p>
-      <p class="fine-print">Abrir livro ↗</p>
-    `;
+    const user = data.session?.user || null;
+    updateUser(user);
 
-    return card;
+    return user;
   }
 
   async function loadLibrary() {
-    showStatus("Carregando seus livros...");
+    if (elements.grid) {
+      elements.grid.innerHTML =
+        '<div class="loading-state">Carregando sua biblioteca...</div>';
+    }
 
-    const grid = $("libraryGrid");
-    if (!grid) return;
+    const user = await checkSession();
 
-    try {
-      const { data, error } = await supabaseClient
-        .from("library_books")
-        .select("*")
-        .order("title", { ascending: true });
+    if (!user) {
+      books = [];
+      progress = [];
 
-      if (error) throw error;
-
-      grid.replaceChildren();
-
-      if (!data || data.length === 0) {
-        grid.innerHTML = `
-          <p class="empty-message">
-            Sua biblioteca ainda está vazia.
-            Os livros autorizados aparecerão aqui.
-          </p>
-        `;
-
-        showStatus("Nenhum livro disponível na sua biblioteca.");
-        return;
+      if (elements.grid) elements.grid.innerHTML = "";
+      if (elements.empty) elements.empty.hidden = false;
+      if (elements.count) {
+        elements.count.textContent = "Entre para acessar sua biblioteca.";
       }
 
-      data.forEach(book => {
-        grid.appendChild(createBookCard(book));
+      notify("Entre na sua conta para acessar seus livros.");
+      return;
+    }
+
+    const [bookResult, progressResult] = await Promise.all([
+      db.from("library_books").select("*").order("title"),
+      db.from("reading_progress")
+        .select("book_id, reading_mode, current_page, scroll_position")
+        .eq("user_id", user.id)
+    ]);
+
+    if (bookResult.error) {
+      console.error(bookResult.error);
+      elements.grid.innerHTML = "";
+      notify("Não foi possível carregar os livros.");
+      return;
+    }
+
+    books = bookResult.data || [];
+    progress = progressResult.data || [];
+
+    renderLibrary();
+  }
+
+  function renderLibrary() {
+    if (!elements.grid) return;
+
+    let filtered = [...books];
+
+    if (currentFilter === "reading") {
+      filtered = filtered.filter(book => {
+        const item = getProgress(book.id);
+        return item && (
+          Number(item.current_page) > 0 ||
+          Number(item.scroll_position) > 0
+        );
+      });
+    }
+
+    if (currentFilter === "favorites") {
+      filtered = [];
+    }
+
+    if (currentFilter === "finished") {
+      filtered = [];
+    }
+
+    if (elements.count) {
+      elements.count.textContent =
+        `${filtered.length} ${filtered.length === 1 ? "livro" : "livros"}`;
+    }
+
+    if (filtered.length === 0) {
+      elements.grid.innerHTML = "";
+      if (elements.empty) {
+        elements.empty.hidden = false;
+        const heading = elements.empty.querySelector("h3");
+        const paragraph = elements.empty.querySelector("p");
+
+        if (heading) {
+          heading.textContent = currentFilter === "all"
+            ? "Sua biblioteca está vazia."
+            : "Nenhum livro encontrado nesta categoria.";
+        }
+
+        if (paragraph) {
+          paragraph.textContent = currentFilter === "all"
+            ? "Explore o catálogo e adicione seus primeiros livros."
+            : "Esta categoria ainda não possui livros.";
+        }
+      }
+      return;
+    }
+
+    if (elements.empty) elements.empty.hidden = true;
+
+    elements.grid.innerHTML = filtered.map(book => {
+      const title = escapeHTML(book.title || "Livro sem título");
+      const author = escapeHTML(book.author || "Autor desconhecido");
+      const cover = escapeHTML(book.cover_url || "");
+      const description = escapeHTML(book.description || "");
+      const hasProgress = Boolean(getProgress(book.id));
+
+      return `
+        <article class="book-card">
+          <a href="leitor.html?id=${encodeURIComponent(book.id)}"
+             class="book-cover-link"
+             aria-label="Abrir ${title}">
+            ${
+              cover
+                ? `<img src="${cover}" alt="Capa de ${title}" loading="lazy">`
+                : `<div class="book-cover-placeholder">BOOKVERSE</div>`
+            }
+          </a>
+
+          <div class="book-card-content">
+            <h3>${title}</h3>
+            <p>${author}</p>
+            <span class="book-metadata">
+              ${hasProgress ? "Leitura iniciada" : "Na sua biblioteca"}
+            </span>
+            <a class="button button-primary"
+               href="leitor.html?id=${encodeURIComponent(book.id)}">
+              Ler livro
+            </a>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  document.querySelectorAll("[data-library-filter]").forEach(button => {
+    button.addEventListener("click", () => {
+      document.querySelectorAll("[data-library-filter]").forEach(item => {
+        item.classList.remove("active");
       });
 
-      showStatus(`${data.length} livro(s) na sua biblioteca.`);
-    } catch (error) {
-      console.error("Erro na biblioteca:", error);
-      showStatus("Não foi possível carregar os livros.");
+      button.classList.add("active");
+      currentFilter = button.dataset.libraryFilter;
+      renderLibrary();
+    });
+  });
 
-      grid.innerHTML = `
-        <p class="empty-message">
-          Ocorreu um problema ao carregar sua biblioteca.
-          Tente novamente mais tarde.
-        </p>
-      `;
-    }
-  }
-
-  async function logout() {
-    const { error } = await supabaseClient.auth.signOut();
-
-    if (error) {
-      console.error(error);
-      showStatus("Não foi possível sair da conta.");
-      return;
-    }
-
-    window.location.href = "index.html";
-  }
-
-  async function initialize() {
-    if (!initializeSupabase()) return;
-
-    const { data, error } = await supabaseClient.auth.getSession();
-
-    if (error) {
-      console.error(error);
-      showLoginNotice();
-      return;
-    }
-
-    currentUser = data.session?.user || null;
-
-    if (!currentUser) {
-      showLoginNotice();
-      return;
-    }
-
-    $("loginNotice")?.classList.add("hidden");
-    $("libraryGrid")?.classList.remove("hidden");
-
-    $("userLabel").textContent =
-      currentUser.user_metadata?.display_name ||
-      currentUser.email ||
-      "Leitor";
-
-    $("logoutBtn")?.classList.remove("hidden");
-    $("logoutBtn")?.addEventListener("click", logout);
-
-    await loadLibrary();
-
-    supabaseClient.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
-        window.location.href = "index.html";
-      }
+  if (elements.login) {
+    elements.login.addEventListener("click", () => {
+      window.location.href = "index.html";
     });
   }
 
-  document.addEventListener("DOMContentLoaded", initialize);
+  if (elements.logout) {
+    elements.logout.addEventListener("click", async () => {
+      const { error } = await db.auth.signOut();
+
+      if (error) {
+        notify("Não foi possível sair da conta.");
+        return;
+      }
+
+      window.location.href = "index.html";
+    });
+  }
+
+  if (elements.theme) {
+    const savedTheme = localStorage.getItem("bookverse-theme") || "dark";
+    document.documentElement.dataset.theme = savedTheme;
+
+    elements.theme.addEventListener("click", () => {
+      const nextTheme =
+        document.documentElement.dataset.theme === "dark"
+          ? "light"
+          : "dark";
+
+      document.documentElement.dataset.theme = nextTheme;
+      localStorage.setItem("bookverse-theme", nextTheme);
+    });
+  }
+
+  db.auth.onAuthStateChange(() => {
+    loadLibrary();
+  });
+
+  loadLibrary();
 })();
