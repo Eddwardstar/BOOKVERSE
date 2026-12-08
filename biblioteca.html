@@ -1,25 +1,31 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#160e20">
+  <meta name="description" content="Sua biblioteca pessoal no BOOKVERSE.">
   <title>Minha Biblioteca | BOOKVERSE</title>
 
   <link rel="stylesheet" href="style.css">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="config.js"></script>
-  <script defer src="biblioteca.js"></script>
+  <script defer src="app.js"></script>
 </head>
 
 <body>
+
   <canvas id="particles" aria-hidden="true"></canvas>
 
+  <!-- CABEÇALHO -->
   <header class="topbar">
+
     <a class="brand" href="index.html">
       <span class="brand-mark">B</span>
       <span>BOOK<span>VERSE</span></span>
@@ -32,46 +38,277 @@
     </nav>
 
     <div class="account-actions">
-      <span id="userLabel" class="user-label">Carregando...</span>
-      <button id="logoutBtn" class="btn btn-outline hidden">Sair</button>
+
+      <span id="userLabel" class="user-label"></span>
+
+      <button class="btn btn-outline" id="loginOpen" type="button">
+        Entrar
+      </button>
+
+      <button class="btn btn-gold" id="signupOpen" type="button">
+        Criar conta
+      </button>
+
+      <button class="btn btn-outline hidden" id="logoutBtn" type="button">
+        Sair
+      </button>
+
     </div>
+
   </header>
 
+
   <main>
-    <section class="library-section">
-      <div class="section-heading">
-        <p class="eyebrow">SEU UNIVERSO PARTICULAR</p>
-        <h2>Minha biblioteca</h2>
-        <p class="section-subtitle">
-          Cada livro desbloqueado tem seu próprio lugar aqui.
+
+    <!-- INTRODUÇÃO -->
+    <section class="hero">
+
+      <div class="hero-copy">
+
+        <p class="eyebrow">BOOKVERSE PERSONAL COLLECTION</p>
+
+        <h1>
+          Sua biblioteca,<br>
+          seu próprio <em>universo.</em>
+        </h1>
+
+        <p class="hero-description">
+          Um espaço pessoal para guardar suas histórias,
+          acompanhar suas leituras e encontrar seus próximos livros.
         </p>
-        <p id="libraryStatus" class="muted">Preparando sua biblioteca...</p>
+
+        <div class="hero-actions">
+          <a class="btn btn-gold btn-large" href="index.html#explorar">
+            Descobrir livros ↗
+          </a>
+        </div>
+
       </div>
 
-      <div id="libraryGrid" class="book-grid">
-        <p class="empty-message">Carregando seus livros...</p>
+      <div class="hero-art">
+        <div class="hero-glow"></div>
+        <div class="floating-star star-one">✦</div>
+        <div class="floating-star star-two">✧</div>
+
+        <div class="book-stack">
+
+          <div class="book book-back">
+            <span>YOUR STORIES</span>
+          </div>
+
+          <div class="book book-middle">
+            <span>PERSONAL<br>COLLECTION</span>
+          </div>
+
+          <div class="book book-front">
+            <small>BOOKVERSE</small>
+            <b>MY<br>LIBRARY</b>
+            <span>∞</span>
+            <i>YOUR OWN WORLD</i>
+          </div>
+
+        </div>
+
       </div>
 
-      <div id="loginNotice" class="hidden">
-        <h2>Seu universo espera por você.</h2>
-        <p>Entre na sua conta para acessar sua biblioteca pessoal.</p>
-        <a class="btn btn-gold" href="index.html?login=1&next=biblioteca.html">
-          Entrar no BOOKVERSE
-        </a>
-      </div>
-
-      <p style="margin-top:45px">
-        <a class="hero-secondary" href="index.html">← Voltar para a página inicial</a>
-      </p>
     </section>
+
+
+    <!-- BIBLIOTECA -->
+    <section class="section library-section">
+
+      <div class="section-heading">
+
+        <div>
+          <p class="eyebrow">YOUR COLLECTION</p>
+          <h2>Minha coleção</h2>
+          <p class="section-subtitle">
+            Todos os livros adicionados à sua biblioteca.
+          </p>
+        </div>
+
+        <span class="section-number">01 / MY BOOKS</span>
+
+      </div>
+
+
+      <!-- AVISO DE LOGIN -->
+      <div id="libraryLoginNotice" class="empty-state">
+        Entre na sua conta para acessar sua biblioteca pessoal.
+      </div>
+
+
+      <!-- LIVROS -->
+      <div id="libraryGrid" class="book-grid">
+
+        <div class="empty-state">
+          Carregando sua biblioteca...
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- VOLTAR AO CATÁLOGO -->
+    <section class="quote-section">
+
+      <div class="quote-decoration">✧</div>
+
+      <p class="eyebrow">THE NEXT CHAPTER</p>
+
+      <blockquote>
+        Toda grande coleção começa com uma história.
+      </blockquote>
+
+      <a class="btn btn-gold" href="index.html#explorar">
+        Explorar catálogo ↗
+      </a>
+
+    </section>
+
   </main>
 
+
+  <!-- RODAPÉ -->
   <footer>
+
     <a class="brand" href="index.html">
       <span class="brand-mark">B</span>
       <span>BOOK<span>VERSE</span></span>
     </a>
-    <p>Um universo de histórias. BOOKVERSE.</p>
+
+    <p>
+      Um universo de histórias.
+      © <span id="year"></span> BOOKVERSE.
+    </p>
+
+    <a href="index.html">Voltar ao início →</a>
+
   </footer>
+
+
+  <!-- AUTENTICAÇÃO -->
+  <dialog id="authDialog" class="modal">
+
+    <button class="modal-close" data-close="authDialog" aria-label="Fechar">
+      ×
+    </button>
+
+    <div class="modal-brand">B</div>
+
+    <p class="eyebrow">BOOKVERSE ACCOUNT</p>
+
+    <h2 id="authTitle">Entre no seu universo</h2>
+
+    <form id="authForm">
+
+      <label id="nameField" class="hidden">
+        Nome
+        <input id="displayName" autocomplete="name">
+      </label>
+
+      <label>
+        E-mail
+        <input
+          id="email"
+          type="email"
+          autocomplete="email"
+          required
+        >
+      </label>
+
+      <label>
+        Senha
+        <input
+          id="password"
+          type="password"
+          minlength="8"
+          autocomplete="current-password"
+          required
+        >
+      </label>
+
+      <button class="btn btn-gold full" id="authSubmit" type="submit">
+        Entrar
+      </button>
+
+    </form>
+
+    <button class="text-button" id="switchAuth" type="button">
+      Ainda não tem conta? Criar conta
+    </button>
+
+    <button class="text-button" id="forgotPassword" type="button">
+      Esqueci minha senha
+    </button>
+
+    <p id="authMessage" class="message" role="status"></p>
+
+  </dialog>
+
+
+  <!-- DETALHES DO LIVRO -->
+  <dialog id="bookDialog" class="modal book-modal">
+
+    <button class="modal-close" data-close="bookDialog" aria-label="Fechar">
+      ×
+    </button>
+
+    <div id="bookDetails"></div>
+
+  </dialog>
+
+
+  <!-- LEITOR -->
+  <dialog id="readerDialog" class="reader-modal">
+
+    <div class="reader-toolbar">
+
+      <button class="btn btn-outline" data-close="readerDialog">
+        ← Voltar
+      </button>
+
+      <div>
+        <b id="readerTitle">Leitor BOOKVERSE</b>
+        <span id="readerModeLabel">Rolagem contínua</span>
+      </div>
+
+      <div class="reader-controls">
+
+        <button class="btn btn-outline" id="scrollMode" type="button">
+          Rolagem
+        </button>
+
+        <button class="btn btn-outline" id="pageMode" type="button">
+          Páginas
+        </button>
+
+      </div>
+
+    </div>
+
+    <article id="readerContent" class="reader-content"></article>
+
+    <div id="pageControls" class="page-controls hidden">
+
+      <button class="btn btn-outline" id="prevPage" type="button">
+        Anterior
+      </button>
+
+      <span id="pageCounter"></span>
+
+      <button class="btn btn-outline" id="nextPage" type="button">
+        Próxima
+      </button>
+
+    </div>
+
+  </dialog>
+
+
+  <!-- NOTIFICAÇÕES -->
+  <div id="toast" class="toast" role="status"></div>
+
 </body>
 </html>
