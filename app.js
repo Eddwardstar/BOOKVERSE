@@ -1,13 +1,18 @@
 (() => {
   const cfg = window.BOOKVERSE_CONFIG || {};
 
-const configured =
-  typeof cfg.SUPABASE_URL === "string" &&
-  cfg.SUPABASE_URL.startsWith("https://") &&
-  typeof cfg.SUPABASE_ANON_KEY === "string" &&
-  cfg.SUPABASE_ANON_KEY.length > 20;
+  const configured =
+    typeof cfg.SUPABASE_URL === "string" &&
+    cfg.SUPABASE_URL.startsWith("https://") &&
+    typeof cfg.SUPABASE_ANON_KEY === "string" &&
+    cfg.SUPABASE_ANON_KEY.length > 20;
 
-  const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+  const sb = configured
+    ? window.supabase.createClient(
+        cfg.SUPABASE_URL,
+        cfg.SUPABASE_ANON_KEY
+      )
+    : null;
   const $ = (id) => document.getElementById(id);
   const state = { user: null, mode: "login", books: [], selected: null, pages: [], page: 0, readerMode: "scroll" };
   const toast = (msg) => { $("toast").textContent = msg; $("toast").classList.add("show"); setTimeout(()=>$("toast").classList.remove("show"),2600); };
