@@ -1276,3 +1276,228 @@ button:disabled {
     transition-duration: .01ms !important;
   }
 }
+
+/* =========================================
+   BOOKVERSE - BIBLIOTECA E LEITOR
+========================================= */
+
+.library-page,
+.reader-page {
+  width: min(1180px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 70px 0;
+}
+
+.library-header {
+  padding: 65px 30px;
+  text-align: center;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 0%, #75458a55, transparent 65%),
+    var(--surface, #21172b);
+}
+
+.library-header h1,
+.reader-book-info h1 {
+  font-family: "Playfair Display", serif;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  margin: 14px 0;
+}
+
+.library-header p {
+  color: var(--muted, #b8aabb);
+}
+
+.library-content {
+  margin-top: 55px;
+}
+
+.library-toolbar,
+.reader-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.library-toolbar h2 {
+  font-family: "Playfair Display", serif;
+  font-size: 1.8rem;
+  margin: 0 0 6px;
+}
+
+.library-toolbar p {
+  color: var(--muted, #b8aabb);
+  margin: 0;
+}
+
+.library-tabs,
+.reader-mode,
+.reader-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.library-empty {
+  text-align: center;
+  padding: 70px 20px;
+  border-radius: 20px;
+  background: var(--surface, #21172b);
+}
+
+.library-empty[hidden] {
+  display: none;
+}
+
+.empty-icon {
+  display: block;
+  font-size: 3rem;
+  margin-bottom: 15px;
+  color: var(--lavender, #b18ac0);
+}
+
+.library-empty h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 1.6rem;
+}
+
+.library-empty p {
+  color: var(--muted, #b8aabb);
+  margin-bottom: 25px;
+}
+
+/* LEITOR */
+
+.reader-page {
+  max-width: 900px;
+}
+
+.reader-heading {
+  margin-bottom: 35px;
+}
+
+.reader-book-info {
+  text-align: center;
+  padding: 45px 15px 25px;
+}
+
+.reader-book-info h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.reader-book-info p {
+  color: var(--muted, #b8aabb);
+}
+
+.reader-toolbar {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface, #21172b);
+}
+
+.reader-content {
+  --reader-font-size: 19px;
+  min-height: 400px;
+  padding: 45px clamp(20px, 7vw, 85px);
+  border-radius: 18px;
+  background: var(--surface, #21172b);
+  color: var(--text, #f4edf5);
+  font-family: "Playfair Display", serif;
+  font-size: var(--reader-font-size);
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+
+.reader-content p {
+  margin: 0 0 1.5em;
+  white-space: pre-wrap;
+}
+
+.reader-content.reader-paged {
+  min-height: 500px;
+}
+
+.reader-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 14px;
+  background: var(--surface, #21172b);
+}
+
+.reader-navigation[hidden] {
+  display: none;
+}
+
+.reader-navigation button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.reader-status {
+  text-align: center;
+  color: var(--muted, #b8aabb);
+  margin-top: 18px;
+  font-size: 0.9rem;
+}
+
+.reader-empty {
+  text-align: center;
+  padding: 45px 10px;
+}
+
+.reader-empty h2 {
+  font-family: "Playfair Display", serif;
+}
+
+.reader-empty p {
+  font-family: "DM Sans", sans-serif;
+  font-size: 1rem;
+}
+
+.reader-empty a {
+  color: var(--lavender, #b18ac0);
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 650px) {
+  .library-page,
+  .reader-page {
+    width: min(100% - 24px, 1180px);
+    padding: 35px 0;
+  }
+
+  .library-header {
+    padding: 45px 18px;
+  }
+
+  .library-toolbar {
+    align-items: flex-start;
+  }
+
+  .reader-toolbar {
+    align-items: flex-start;
+  }
+
+  .reader-content {
+    padding: 28px 20px;
+    line-height: 1.8;
+  }
+
+  .reader-navigation {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .reader-navigation button {
+    flex: 1;
+  }
+}
